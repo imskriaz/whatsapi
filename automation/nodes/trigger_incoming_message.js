@@ -1,0 +1,4 @@
+// Automation node definition: trigger_incoming_message
+(function registertrigger_incoming_messageNode() {
+  window.registerAutomationNode('trigger_incoming_message', { label: 'Incoming Message',            color: '#00a884', category: 'trigger',   description: 'Fires on every incoming message',                                        outputs: ['flowId','contextKey','contextTtlMinutes','text','chatId','sender','senderDirectJid','phone','messageId','timestamp','isGroup','fromMe','mediaType','type','caption','recipientJids','mentionedJids','pendingContext','pendingContexts','pendingData','pendingType','pendingRoute','pendingMissing','pendingText','group','groupSettings','groupSubject','groupDescription','groupParticipantCount','groupProfilePicture','community','communitySettings','communitySubject','communityDescription','communityLinkedGroupCount','communityProfilePicture','rawMessage'],                              inputs: [] });
+})();

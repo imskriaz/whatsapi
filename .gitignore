@@ -1,0 +1,12 @@
+node_modules/
+data/
+logs/
+temp/
+package-lock.json
+.playwright-cli/
+.codex/
+.claude/
+.env
+.DS_Store
+*.log
+*.zip

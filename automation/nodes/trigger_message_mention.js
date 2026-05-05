@@ -1,0 +1,4 @@
+// Automation node definition: trigger_message_mention
+(function registertrigger_message_mentionNode() {
+  window.registerAutomationNode('trigger_message_mention', { label: 'Message Mention',             color: '#0f766e', category: 'trigger',   description: 'Fires when an incoming message mentions one or more contacts',           outputs: ['flowId','contextKey','contextTtlMinutes','text','chatId','sender','senderDirectJid','phone','messageId','timestamp','isGroup','fromMe','mediaType','type','caption','recipientJids','mentionedJids','mentionedJid','mentionCount','isOwnerMention','pendingContext','pendingContexts','pendingData','pendingType','pendingRoute','pendingMissing','pendingText','group','groupSettings','groupSubject','groupDescription','groupParticipantCount','groupProfilePicture','community','communitySettings','communitySubject','communityDescription','communityLinkedGroupCount','communityProfilePicture','rawMessage'], inputs: [] });
+})();

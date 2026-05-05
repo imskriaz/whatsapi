@@ -1,0 +1,42 @@
+{
+  "name": "whatsapi",
+  "version": "1.3.0",
+  "description": "WhatsAPI — Self-hosted WhatsApp API & multi-agent inbox built on Baileys",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js",
+    "browser": "node automation/browser.mjs open",
+    "browser:audit": "node automation/browser.mjs audit",
+    "test": "node test/automation.test.js",
+    "test:ai-flow": "node automation/ai-eval.js --live --models=cloudflare"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/farinchan/chatery_whatsapp.git"
+  },
+  "keywords": [
+    "whatsapi"
+  ],
+  "author": "Saidul Karim Riaz",
+  "license": "MIT",
+  "dependencies": {
+    "@whiskeysockets/baileys": "^7.0.0-rc.9",
+    "bcryptjs": "^3.0.3",
+    "better-sqlite3": "^12.8.0",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "ejs": "^3.1.10",
+    "express": "^5.2.1",
+    "pino": "^10.1.0",
+    "qrcode": "^1.5.4",
+    "sharp": "^0.33.5",
+    "socket.io": "^4.8.1",
+    "speakeasy": "^2.0.0",
+    "swagger-ui-express": "^5.0.1",
+    "web-push": "^3.6.7"
+  },
+  "devDependencies": {
+    "playwright": "^1.58.2"
+  }
+}
