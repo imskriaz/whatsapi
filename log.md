@@ -14666,3 +14666,11 @@ Result:
 ## 2026-05-05 - Repository history reset
 
 - prepared the current working tree to become the new single initial Git commit before syncing to GitHub
+
+## 2026-05-06 - Automation flow log modal readability
+
+- fixed the `/automation` flow `Logs` modal so saved run rows keep readable height and show source, run summary, time, and delete controls without collapsing into thin lines
+- adjusted row grid sizing, spacing, and delete-button layout for stable modal rendering
+- preserved saved-run detail copy behavior by loading the fetched run log into the console JSON cache before opening details
+- validation:
+  - `node --check automation/app-automation.js`

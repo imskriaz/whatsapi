@@ -971,7 +971,7 @@ function mountAutomationFlowBuilder(root) {
   main.appendChild(toolbar);
 
   const runLogList = document.createElement('div');
-  runLogList.style.cssText = 'display:flex;flex-direction:column;gap:6px;overflow:auto;min-height:0;flex:1;padding:9px;';
+  runLogList.style.cssText = 'display:flex;flex-direction:column;gap:8px;overflow:auto;min-height:0;flex:1;padding:10px;background:#071015;';
 
   const palette = document.createElement('div');
   palette.style.cssText = 'padding:10px 14px;border-bottom:1px solid var(--bg-3);display:flex;gap:8px;flex-wrap:wrap;';
@@ -1868,38 +1868,36 @@ function mountAutomationFlowBuilder(root) {
       return;
     }
     const head = document.createElement('div');
-    head.style.cssText = 'display:grid;grid-template-columns:7px 42px minmax(0,1fr) 56px 28px;gap:7px;padding:0 9px 2px;color:#5f7884;font-size:9.5px;text-transform:uppercase;font-weight:800;';
-    head.innerHTML = '<span></span><span>Src</span><span>Run</span><span style="text-align:right;">Time</span><span></span>';
+    head.style.cssText = 'display:grid;grid-template-columns:56px minmax(0,1fr) 78px 34px;gap:10px;align-items:center;padding:0 10px 2px;color:#6d8792;font-size:10px;text-transform:uppercase;font-weight:800;letter-spacing:0;flex-shrink:0;';
+    head.innerHTML = '<span>Src</span><span>Run</span><span style="text-align:right;">Time</span><span></span>';
     runLogList.appendChild(head);
     logs.forEach((log) => {
       const pass = log.matched !== false && String(log.status || '').toLowerCase() !== 'error';
       const source = log.source || 'live';
       const status = String(log.status || (pass ? 'matched' : 'stopped')).toLowerCase();
       const row = document.createElement('div');
-      row.style.cssText = `width:100%;border:1px solid ${pass ? '#1f4b38' : '#5d2424'};background:${pass ? '#082117' : '#240b0b'};border-radius:7px;display:grid;grid-template-columns:minmax(0,1fr) 28px;align-items:center;gap:7px;min-width:0;overflow:hidden;`;
+      row.style.cssText = `width:100%;box-sizing:border-box;border:1px solid ${pass ? '#1f4b38' : '#5d2424'};background:${pass ? '#082117' : '#240b0b'};border-radius:8px;display:grid;grid-template-columns:minmax(0,1fr) 32px;align-items:center;gap:8px;min-width:0;min-height:38px;overflow:hidden;flex-shrink:0;`;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.title = `${source} ${status} run #${log.id} - ${log.summary || 'open details'}`;
-      btn.style.cssText = 'min-width:0;border:0;background:transparent;color:var(--text-1);padding:7px 0 7px 9px;display:grid;grid-template-columns:7px 42px minmax(0,1fr) 56px;align-items:center;gap:7px;cursor:pointer;font-size:10.5px;text-align:left;';
-      const dot = document.createElement('span');
-      dot.style.cssText = `width:7px;height:7px;border-radius:999px;background:${pass ? '#4ade80' : '#ef4444'};box-shadow:0 0 5px ${pass ? '#4ade8077' : '#ef444477'};flex-shrink:0;`;
+      btn.style.cssText = 'min-width:0;min-height:36px;box-sizing:border-box;border:0;background:transparent;color:var(--text-1);padding:7px 0 7px 10px;display:grid;grid-template-columns:56px minmax(0,1fr) 78px;align-items:center;gap:10px;cursor:pointer;font-size:11px;line-height:1.25;text-align:left;';
       const sourceChip = document.createElement('span');
-      sourceChip.textContent = source;
-      sourceChip.style.cssText = `text-transform:uppercase;font-weight:800;color:${source === 'test' ? '#7dd3fc' : '#86efad'};font-size:9.5px;`;
+      sourceChip.innerHTML = `<span style="width:7px;height:7px;border-radius:999px;background:${pass ? '#4ade80' : '#ef4444'};box-shadow:0 0 5px ${pass ? '#4ade8077' : '#ef444477'};display:inline-block;flex-shrink:0;"></span><span>${esc(source)}</span>`;
+      sourceChip.style.cssText = `min-width:0;text-transform:uppercase;font-weight:800;color:${source === 'test' ? '#7dd3fc' : '#86efad'};font-size:10px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`;
       const text = document.createElement('span');
-      text.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;';
+      text.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;color:#d9e5e9;';
       text.textContent = `${status}${log.summary ? ` - ${log.summary}` : ''}`;
       const time = document.createElement('span');
-      time.style.cssText = 'color:#6a8a9a;white-space:nowrap;flex-shrink:0;font-size:10px;text-align:right;';
+      time.style.cssText = 'color:#8aa4b0;white-space:nowrap;flex-shrink:0;font-size:10.5px;text-align:right;';
       time.textContent = formatRunLogTime(log.createdAt);
-      btn.append(dot, sourceChip, text, time);
+      btn.append(sourceChip, text, time);
       btn.onclick = () => openAutomationRunLog(flow, log.id);
       const del = document.createElement('button');
       del.type = 'button';
       del.title = 'Delete run log';
       del.setAttribute('aria-label', 'Delete run log');
       del.innerHTML = '<i class="bi bi-trash3"></i>';
-      del.style.cssText = 'width:28px;height:28px;margin-right:5px;border:1px solid rgba(239,68,68,.45);background:rgba(239,68,68,.08);color:#fca5a5;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:11px;';
+      del.style.cssText = 'width:28px;height:28px;box-sizing:border-box;border:1px solid rgba(239,68,68,.45);background:rgba(239,68,68,.08);color:#fca5a5;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:11px;';
       del.onclick = (event) => {
         event.stopPropagation();
         void deleteAutomationRunLog(flow, log);
@@ -2236,6 +2234,7 @@ function mountAutomationFlowBuilder(root) {
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.success) throw new Error(data.message || 'Run log failed');
       const log = data.data || {};
+      _lastConsoleData = { success: true, data: log };
       openFlowConsoleModal(`${flow.name || log.flowName || 'Flow'} / ${log.source || 'run'} #${log.id || logId}`);
       const when = formatRunLogTime(log.createdAt);
       writeConsole([
