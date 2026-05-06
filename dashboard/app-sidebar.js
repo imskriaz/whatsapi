@@ -2617,20 +2617,7 @@ async function _renderCommunityDetailPanel(list, community) {
         return;
       }
 
-      const joinedGroups = [];
-      const canJoinGroups = [];
-      groups.forEach((group) => {
-        if (typeof _isCommunityGroupJoined === 'function' && _isCommunityGroupJoined(group, state.activeChatId)) joinedGroups.push(group);
-        else canJoinGroups.push(group);
-      });
-
-      const renderPanelSection = (labelText, sectionGroups, joined) => {
-        if (!sectionGroups.length) return;
-        const sectionLabel = document.createElement('div');
-        sectionLabel.className = 'community-group-section__header';
-        sectionLabel.textContent = labelText;
-        groupList.appendChild(sectionLabel);
-        sectionGroups.forEach((g) => {
+      groups.forEach((g) => {
         const resolvedGroup = typeof resolveKnownGroupChat === 'function'
           ? (resolveKnownGroupChat(g) || g)
           : g;
@@ -2675,24 +2662,21 @@ async function _renderCommunityDetailPanel(list, community) {
         meta.className = 'community-group-row__meta';
         meta.textContent = isAnnouncement
           ? (communityName || 'Community announcements')
-          : (resolvedGroup.participantCount ? `${resolvedGroup.participantCount} members` : (joined ? 'View group' : 'Can join'));
+          : (resolvedGroup.participantCount ? `${resolvedGroup.participantCount} members` : 'View group');
         info.appendChild(label);
         info.appendChild(meta);
 
         const action = document.createElement('div');
-        action.className = `community-group-row__action-icon${joined ? '' : ' is-join'}`;
-        action.title = joined ? 'View group' : 'Join group';
-        action.innerHTML = `<i class="bi ${joined ? 'bi-eye' : 'bi-plus-lg'}"></i>`;
+        action.className = 'community-group-row__action-icon';
+        action.title = 'Open group';
+        action.innerHTML = '<i class="bi bi-eye"></i>';
 
         row.appendChild(av);
         row.appendChild(info);
         row.appendChild(action);
-        row.onclick = () => joined ? _openCommunityChatFromPanel(resolvedGroup) : _joinCommunityGroupFromPanel(resolvedGroup);
+        row.onclick = () => _openCommunityChatFromPanel(resolvedGroup);
         groupList.appendChild(row);
-        });
-      };
-      renderPanelSection('Joined', joinedGroups, true);
-      renderPanelSection('Can join', canJoinGroups, false);
+      });
     };
 
     if (latestGroups.length) renderPanelGroups(latestGroups);

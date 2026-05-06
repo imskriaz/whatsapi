@@ -2021,7 +2021,7 @@ function _openCommunityGroupsPopup(comm, activeChatId, anchor) {
       list.innerHTML = '<div class="info-empty">No groups found.</div>';
       return;
     }
-    _appendCommunityGroupSections(list, rows, { activeChatId, closeEl: popup, anchor, allowJoin: true });
+    _appendCommunityGroupSections(list, rows, { activeChatId, closeEl: popup, anchor, allowJoin: false });
   };
   popup.appendChild(list);
 
@@ -3052,6 +3052,7 @@ function _applyChatInfoData(info, { pane, infoName, infoPhone, infoMeta, infoTab
           subtitle: communityMeta.communityName || resolvedDisplay || 'Community',
           modalId: 'communityGroupsModal',
           activeChatId: state.activeChatId,
+          allowJoin: false,
         });
 
         const knownGroups = Array.isArray(communityMeta.siblings) ? communityMeta.siblings : [];

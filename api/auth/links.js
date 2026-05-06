@@ -78,29 +78,31 @@ function resolveSessionMagicLink(req, res) {
   if (!token) return jsonError(res, 400, 'Missing token');
 
   const row = db.prepare(
-    'SELECT sl.*, u.api_key, u.username, u.name FROM session_links sl JOIN users u ON u.id = sl.user_id WHERE sl.token = ?'
+    'SELECT sl.*, u.username, u.name FROM session_links sl JOIN users u ON u.id = sl.user_id WHERE sl.token = ?'
   ).get(token);
   if (!row) return jsonError(res, 404, 'Invalid or expired link');
   if (row.expires_at < Date.now()) {
     try { db.prepare('DELETE FROM session_links WHERE token = ?').run(token); } catch {}
     return jsonError(res, 410, 'Link has expired');
   }
+  if (Number(row.one_time ?? 1) && Number(row.used_count || 0) > 0) {
+    return jsonError(res, 410, 'Link has reached its use limit');
+  }
 
   try {
     db.prepare('UPDATE session_links SET used_count = COALESCE(used_count, 0) + 1 WHERE token = ?').run(token);
-    if (Number(row.one_time ?? 1)) {
-      db.prepare('DELETE FROM session_links WHERE token = ?').run(token);
-    }
   } catch {}
 
+  const role = Access.normalizeMagicLinkRole(row.role || 'viewer');
   res.json({
     success: true,
     data: {
-      apiKey: row.api_key,
-      username: row.username,
-      name: row.name,
-      role: Access.normalizeSystemRole(row.role) || row.role,
+      magicToken: token,
+      username: 'magic-link',
+      name: row.label || row.name || row.session_id,
+      role,
       scopedSessionId: row.session_id,
+      magicLabel: row.label || row.session_id,
     },
   });
 }

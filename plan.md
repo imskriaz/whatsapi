@@ -1070,6 +1070,8 @@ The backend rewrite is only done when all of these are true:
 
 ## Bugs
 
+- [x] User-token magic-link logins now keep the top session switcher available for owned sessions, while session-scoped `?token=` and `?stoken=` links stay locked to their shared session.
+- [x] Short session magic links opened as `/?stoken=...` now bootstrap through the server-injected scoped magic-link shell and authenticate follow-up API calls with `X-Magic-Token`, so visitors no longer fall through to the normal login page after token redemption.
 - [x] Automation Run once links use Run once wording, show `1x` on the connection badge, skip only the run-once target on repeat matches or when any pending follow-up context is active, and continue downstream typing/lookup nodes; send waits now measure the gap from the previous completed send to the current send instead of sleeping from trigger time, delayed queued or bulk sends globally keep composing/recording presence visible until each message is sent, and control sends share the queue without fake typing.
 - [x] Bot Service acknowledgement is now a Run once side branch, not the main path: live flow id 52 is enabled and sends acknowledgement once per chat/sender/day, while shared Run once code skips it whenever any pending follow-up context exists and `message_gate -> typing_presence -> lookup_requester` stays normal.
 - [x] Pending follow-up replies now debounce in code: when a live incoming/mention message has active pending context, automation waits 60 seconds from the latest fragment and runs the flow once with combined text/message ids instead of sending multiple follow-up responses.

@@ -304,14 +304,16 @@ function isSessionOwner(session) {
 }
 
 function canOpenSessionPicker() {
-  if (window.MAGIC_MODE || isMagicLinkLogin()) return false;
+  if (typeof isSessionMagicLinkLogin === 'function' ? isSessionMagicLinkLogin() : !!window.MAGIC_MODE) return false;
   const sessions = state?.sessions || [];
   if (!sessions.length) return false;
+  if (typeof isUserMagicLinkLogin === 'function' && isUserMagicLinkLogin()) return true;
   if (isDashboardSuperAdminRole()) return true;
   return sessions.some((session) => isSessionOwner(session));
 }
 
 function getOwnerManagedSessions() {
+  if (typeof isUserMagicLinkLogin === 'function' && isUserMagicLinkLogin()) return state?.sessions || [];
   if (isDashboardSuperAdminRole()) return state?.sessions || [];
   return (state?.sessions || []).filter((session) => isSessionOwner(session));
 }

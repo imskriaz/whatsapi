@@ -261,9 +261,17 @@ document.addEventListener('DOMContentLoaded', async () => {
           name: d.data.name || null,
           role: d.data.role,
           scopedSessionId: d.data.scopedSessionId || null,
+          magicToken: d.data.magicToken || stokenVal,
           source: 'stoken_magic_link',
           _magicLink: true,
         };
+        window.MAGIC_MODE = true;
+        window.MAGIC_TOKEN = d.data.magicToken || stokenVal;
+        window.MAGIC_SESSION_ID = d.data.scopedSessionId || null;
+        window.MAGIC_LABEL = d.data.magicLabel || d.data.name || d.data.scopedSessionId || 'Magic Link';
+        window.MAGIC_ROLE = d.data.role || 'viewer';
+        window.MAGIC_RESOURCE_TYPE = null;
+        window.MAGIC_RESOURCE_ID = null;
         if (d.data.scopedSessionId) state.activeSessionId = d.data.scopedSessionId;
         _setAppLoadingVisible(true);
         onLoggedIn();

@@ -1,6 +1,7 @@
 const { getDbOrFail, jsonError } = require('../core/http');
 const { getMasterApiKey, isStrongSecret } = require('../core/security-config');
-const { normalizeSystemRole } = require('../core/access');
+const Access = require('../core/access');
+const { normalizeSystemRole } = Access;
 const LOGIN_SESSION_TOUCH_INTERVAL_MS = Math.max(Number(process.env.LOGIN_SESSION_TOUCH_INTERVAL_MS || 60000) || 60000, 5000);
 const lastSeenWrites = new Map();
 
@@ -55,6 +56,24 @@ function resolveMagicLinkPrincipal(db, token) {
           `SELECT token, session_id, expires_at, used_count, max_uses
                 , role, resource_type, resource_id
            FROM magic_links
+           WHERE token = ?
+           LIMIT 1`
+        )
+        .get(token) || null
+    );
+  } catch {
+    return null;
+  }
+}
+
+function resolveShortSessionLinkPrincipal(db, token) {
+  if (!token) return null;
+  try {
+    return (
+      db
+        .prepare(
+          `SELECT token, session_id, expires_at, used_count, one_time, role
+           FROM session_links
            WHERE token = ?
            LIMIT 1`
         )
@@ -152,8 +171,29 @@ const Auth = {
 
     if (magicToken) {
       const principal = resolveMagicLinkPrincipal(db, magicToken);
-      if (!principal) {
+      const shortSessionPrincipal = principal ? null : resolveShortSessionLinkPrincipal(db, magicToken);
+      if (!principal && !shortSessionPrincipal) {
         return jsonError(res, 403, 'Invalid magic link token');
+      }
+      if (shortSessionPrincipal) {
+        if (shortSessionPrincipal.expires_at && shortSessionPrincipal.expires_at < Date.now()) {
+          return jsonError(res, 410, 'Magic link has expired');
+        }
+        if (Number(shortSessionPrincipal.one_time ?? 1) && Number(shortSessionPrincipal.used_count || 0) > 1) {
+          return jsonError(res, 410, 'Magic link has reached its use limit');
+        }
+        req.authUser = {
+          id: null,
+          username: 'magic-link',
+          role: Access.normalizeMagicLinkRole(shortSessionPrincipal.role || 'viewer'),
+          magicMode: true,
+          magicLinkToken: shortSessionPrincipal.token,
+          scopedSessionId: shortSessionPrincipal.session_id,
+          magicResourceType: null,
+          magicResourceId: null,
+        };
+        req.magicLink = shortSessionPrincipal;
+        return next();
       }
       if (principal.expires_at && principal.expires_at < Date.now()) {
         return jsonError(res, 410, 'Magic link has expired');

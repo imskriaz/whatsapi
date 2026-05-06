@@ -14693,3 +14693,37 @@ Result:
   - restarted `http://localhost:3000` and confirmed `GET /api/health`
   - measured fresh backend idle CPU at `0.109s` over 5 seconds with about `72 MB` working set after restart/restore
   - Playwright smoke loaded the login screen and confirmed `updateGroupOnlineCountBadge`, `scheduleRenderMessages`, `flushSocketStandbyDirty`, and `_markSocketStandbyDirty` are available; the only console error was the expected unauthenticated `/api/me` 401
+
+## 2026-05-06 - Short session token magic-link bootstrap
+
+- fixed `/?stoken=...` links so the app shell validates `session_links` before rendering and injects `MAGIC_MODE`, `MAGIC_TOKEN`, and the scoped session id immediately instead of loading the normal login shell
+- changed short session-token API auth to resolve `session_links` from `X-Magic-Token`, preserving scoped magic-link access without exposing the creator's full API key to the browser
+- kept the legacy `/api/sessions/link` frontend fallback aligned with the same magic-token shape and stopped deleting one-time rows before the page can use the token for its own API calls
+- validation:
+  - `node --check api/ui/app-shell.js`
+  - `node --check api/auth/auth.js`
+  - `node --check api/auth/links.js`
+  - `node --check dashboard/app-init.js`
+  - in-memory `session_links` harness confirmed first `/?stoken=...` render enters magic mode, follow-up auth accepts `X-Magic-Token`, and a one-time link does not render a second browser shell
+  - `npm test`
+  - restarted local `node index.js` and confirmed `GET /api/health`
+  - live disposable `/?stoken=...` smoke on `http://127.0.0.1:3000` confirmed the shell injected `window.MAGIC_MODE = true`, incremented `session_links.used_count` to `1`, and `GET /api/sessions` returned `200` with `X-Magic-Token`
+
+## 2026-05-06 - User-token session switcher access
+
+- changed the dashboard session-switcher gate so user-token magic-link logins (`?utoken=...`) can open the top session switcher when they own or can manage sessions
+- kept session-scoped magic links (`?token=...` and `?stoken=...`) blocked from the switcher through the existing `isSessionMagicLinkLogin()` path
+- validation:
+  - `node --check dashboard/app-core.js`
+  - `node --check dashboard/app-auth.js`
+  - VM smoke confirmed `canOpenSessionPicker()` returns true for a `user_magic_link` login with sessions returned by the API, and false for `stoken_magic_link` / server-injected session magic links
+  - `npm test` passed after rerun; the first pass hit a transient Windows `EBUSY` cleanup lock on a temporary test SQLite file
+
+## 2026-05-06 - Community group lists open normally
+
+- changed the chat-header community group switcher so linked groups render as normal openable rows instead of splitting into `Joined` and `Can join`
+- changed the Communities rail detail view to list every linked group together with a view/open action, removing the join prompt path from that browsing surface
+- kept explicit invite/join flows untouched
+- validation:
+  - `node --check dashboard/app-messages.js`
+  - `node --check dashboard/app-sidebar.js`
