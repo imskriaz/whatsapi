@@ -5685,6 +5685,20 @@ function renderMessages() {
   }
 }
 
+let _renderMessagesFrame = null;
+function scheduleRenderMessages() {
+  if (_renderMessagesFrame != null) return;
+  const run = () => {
+    _renderMessagesFrame = null;
+    renderMessages();
+  };
+  if (typeof requestAnimationFrame === 'function' && document.visibilityState !== 'hidden') {
+    _renderMessagesFrame = requestAnimationFrame(run);
+  } else {
+    _renderMessagesFrame = setTimeout(run, 80);
+  }
+}
+
 function _getRenderedMessages() {
   if (!Array.isArray(state.messages) || state.messages.length === 0) return [];
   const windowSize = Math.max(MESSAGE_RENDER_WINDOW_INITIAL, _msgRenderWindow || 0);

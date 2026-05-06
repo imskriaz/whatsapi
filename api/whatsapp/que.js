@@ -294,7 +294,8 @@ async function processScheduledMessages({ db, manager, now = Date.now() } = {}) 
       `SELECT id, session_id, chat_id, message, media_url, reply_to, mentioned_jids, send_at, status
        FROM scheduled_messages
        WHERE status = ? AND send_at <= ?
-       ORDER BY send_at ASC`
+       ORDER BY send_at ASC
+       LIMIT ${SCHEDULED_MESSAGE_LIMIT_MAX}`
     ).all('pending', now);
   } catch {
     return { processed: 0, sent: 0, failed: 0, skipped: 0 };

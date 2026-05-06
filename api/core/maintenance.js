@@ -30,6 +30,22 @@ function createMaintenanceRunner({
     return timer;
   }
 
+  function getNextScheduledMessageDelay(defaultMs, idleMs) {
+    const now = Date.now();
+    try {
+      const row = db.prepare(`
+        SELECT MIN(send_at) AS nextSendAt
+          FROM scheduled_messages
+         WHERE status = 'pending'
+      `).get();
+      const nextSendAt = Number(row?.nextSendAt || 0) || 0;
+      if (!nextSendAt) return idleMs;
+      return nextSendAt <= now ? 1000 : Math.min(idleMs, Math.max(1000, nextSendAt - now));
+    } catch {
+      return defaultMs;
+    }
+  }
+
   function runCleanupJobs() {
     const sessionDays = parseInt(process.env.SESSION_CLEANUP_DAYS || '30', 10);
     const userDays = parseInt(process.env.USER_CLEANUP_DAYS || '365', 10);
@@ -281,6 +297,7 @@ function createMaintenanceRunner({
 
   function start() {
     const scheduledMessagesIntervalMs = readIntervalMs('SCHEDULED_MESSAGES_INTERVAL_MS', 30000, 5000);
+    const scheduledMessagesIdleIntervalMs = readIntervalMs('SCHEDULED_MESSAGES_IDLE_INTERVAL_MS', 5 * 60 * 1000, scheduledMessagesIntervalMs);
     const idlePruneIntervalMs = readIntervalMs('IDLE_PRUNE_INTERVAL_MS', 2 * 60 * 1000, 30000);
 
     runCleanupJobs();
@@ -301,9 +318,17 @@ function createMaintenanceRunner({
       scheduleInterval(runAutoArchive, 24 * 60 * 60 * 1000);
     }, 60 * 60 * 1000);
 
-    scheduleInterval(() => {
-      processScheduledMessages({ db, manager }).catch(() => {});
-    }, scheduledMessagesIntervalMs);
+    const runScheduledMessagesLoop = async () => {
+      let delayMs = scheduledMessagesIntervalMs;
+      try {
+        const result = await processScheduledMessages({ db, manager });
+        delayMs = result?.processed > 0
+          ? 1000
+          : getNextScheduledMessageDelay(scheduledMessagesIntervalMs, scheduledMessagesIdleIntervalMs);
+      } catch {}
+      scheduleTimeout(runScheduledMessagesLoop, delayMs);
+    };
+    scheduleTimeout(runScheduledMessagesLoop, 1000);
 
     scheduleInterval(() => {
       try {

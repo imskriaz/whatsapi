@@ -1820,6 +1820,7 @@ function _buildChatItem(c) {
     const onlineCnt = _groupOnlineCount[c.id] || 0;
     if (onlineCnt > 0) {
       const onlineDot = document.createElement('span');
+      onlineDot.className = 'chat-group-online-count';
       onlineDot.title = onlineCnt + ' online';
       onlineDot.style.cssText = 'position:absolute;bottom:1px;right:1px;background:#25d366;border:2px solid #111b21;border-radius:999px;min-width:14px;height:14px;display:flex;align-items:center;justify-content:center;font-size:9px;color:#fff;font-weight:700;padding:0 2px;line-height:1;z-index:2;';
       onlineDot.textContent = onlineCnt > 9 ? '9+' : String(onlineCnt);
@@ -1914,9 +1915,36 @@ function _updateChatItem(btn, c) {
       badge.remove();
     }
   }
+  updateGroupOnlineCountBadge(c.id, c.isGroup ? (_groupOnlineCount[c.id] || 0) : 0);
 
   // Re-attach handlers with fresh chat data (replace the element's onclick)
   _attachChatItemHandlers(btn, c);
+}
+
+function updateGroupOnlineCountBadge(chatId, onlineCnt = 0) {
+  const cleanId = String(chatId || '').trim();
+  if (!cleanId) return false;
+  const btn = Array.from(document.querySelectorAll('#chatList .chat-item[data-chat-id]'))
+    .find((item) => item.dataset.chatId === cleanId);
+  if (!btn) return false;
+  const avatarWrap = btn.querySelector('.chat-avatar-wrap');
+  if (!avatarWrap) return false;
+  let onlineDot = avatarWrap.querySelector('.chat-group-online-count');
+  const count = Math.max(0, Number(onlineCnt) || 0);
+  if (count <= 0) {
+    if (onlineDot) onlineDot.remove();
+    return true;
+  }
+  if (!onlineDot) {
+    onlineDot = document.createElement('span');
+    onlineDot.className = 'chat-group-online-count';
+    onlineDot.style.cssText = 'position:absolute;bottom:1px;right:1px;background:#25d366;border:2px solid #111b21;border-radius:999px;min-width:14px;height:14px;display:flex;align-items:center;justify-content:center;font-size:9px;color:#fff;font-weight:700;padding:0 2px;line-height:1;z-index:2;';
+    avatarWrap.style.position = 'relative';
+    avatarWrap.appendChild(onlineDot);
+  }
+  onlineDot.title = count + ' online';
+  onlineDot.textContent = count > 9 ? '9+' : String(count);
+  return true;
 }
 
 function _attachChatItemHandlers(btn, c) {

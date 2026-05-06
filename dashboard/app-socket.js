@@ -12,6 +12,70 @@ const _socketSubscribedSessions = new Set();
 let _socketSessionsRefreshTimer = null;
 let _socketSessionsRefreshResolvers = [];
 const SOCKET_SUBSCRIBE_ALL_SESSIONS = window.WHATSAPI_SUBSCRIBE_ALL_SESSIONS === true;
+const _socketStandbyDirty = {
+  sessions: false,
+  chats: false,
+  messages: false,
+  chatInfo: false,
+  calls: false,
+  communities: false,
+};
+
+function _isSocketUiStandby() {
+  return document.visibilityState === 'hidden';
+}
+
+function _markSocketStandbyDirty(families = []) {
+  for (const family of Array.isArray(families) ? families : [families]) {
+    if (family && Object.prototype.hasOwnProperty.call(_socketStandbyDirty, family)) {
+      _socketStandbyDirty[family] = true;
+    }
+  }
+}
+
+function _hasSocketStandbyDirty() {
+  return Object.values(_socketStandbyDirty).some(Boolean);
+}
+
+function _takeSocketStandbyDirty() {
+  const dirty = { ..._socketStandbyDirty };
+  Object.keys(_socketStandbyDirty).forEach((key) => {
+    _socketStandbyDirty[key] = false;
+  });
+  return dirty;
+}
+
+function flushSocketStandbyDirty() {
+  if (_isSocketUiStandby() || !_hasSocketStandbyDirty()) return;
+  const dirty = _takeSocketStandbyDirty();
+  const activeConnected = typeof isActiveSessionConnected === 'function'
+    ? isActiveSessionConnected()
+    : true;
+  if (dirty.sessions && typeof loadSessions === 'function') {
+    loadSessions().catch(() => {});
+  }
+  if (dirty.chats && typeof loadChats === 'function' && activeConnected) {
+    loadChats().catch(() => {});
+  }
+  if (dirty.messages && state.activeChatId && typeof loadMessages === 'function') {
+    loadMessages().catch(() => {});
+  }
+  if (dirty.chatInfo && state.activeChatId && typeof loadChatInfo === 'function' && activeConnected) {
+    loadChatInfo().catch(() => {});
+  }
+  if (dirty.calls && typeof loadCalls === 'function') {
+    loadCalls().catch(() => {});
+  }
+  if (dirty.communities && state.activeScreen === 'communities' && typeof loadCommunitiesPanel === 'function') {
+    loadCommunitiesPanel().catch(() => {});
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    flushSocketStandbyDirty();
+  }
+});
 
 function _scheduleSessionsRefreshFromSocket(delay = 250) {
   return new Promise((resolve) => {
@@ -180,6 +244,7 @@ function initSocket() {
     _origEmit(packet);
     const [event, ...args] = packet.data || [];
     if (!event || event === 'connect' || event === 'disconnect') return;
+    if (_isSocketUiStandby() && event === 'presence.update' && !_isLiveEventsDetailCaptureEnabled()) return;
     const snapshot = _buildLiveEventSnapshot(event, args[0], {
       captureDetail: _isLiveEventsDetailCaptureEnabled(),
     });
@@ -262,6 +327,10 @@ function initSocket() {
       || nextStatus === 'qr_ready'
       || nextStatus === 'disconnected'
       || (nextStatus === 'connecting' && previousStatus !== 'connecting' && !_connectedSessions.has(data.sessionId));
+    if (_isSocketUiStandby()) {
+      if (shouldRefreshSessions) _markSocketStandbyDirty(['sessions']);
+      return;
+    }
     const sessionRefreshDelay = nextStatus === 'connected'
       ? 180
       : nextStatus === 'disconnected'
@@ -397,6 +466,20 @@ function initSocket() {
     if (data.sessionId !== capturedSessionId) return;
     const msg = data.message;
     if (msg) {
+      if (_isSocketUiStandby()) {
+        _markSocketStandbyDirty(['chats', 'messages']);
+        if (!msg.fromMe) {
+          const chat = state.chats.find((c) => c.id === msg.chatId);
+          const name = chat?.name || msg.chatId || 'New message';
+          const text = msg.text || msg.content || msg.caption || 'Media';
+          showDesktopNotification(name, text, msg.chatId);
+          if (navigator.setAppBadge) {
+            state._badgeCount = (state._badgeCount || 0) + 1;
+            navigator.setAppBadge(state._badgeCount).catch(() => {});
+          }
+        }
+        return;
+      }
       const directTarget = String(msg.chatId || '').trim();
       if (
         directTarget
@@ -417,7 +500,8 @@ function initSocket() {
           const atBottom = !ml || (typeof _isMessageListNearBottom === 'function' ? _isMessageListNearBottom(ml.scrollTop) : Math.abs(Number(ml.scrollTop || 0)) < 80); // column-reverse: scrollTop≈0 = at bottom
           state.messages = [msg, ...state.messages];
           if (!atBottom) _preserveMsgScroll = true;
-          renderMessages();
+          if (typeof scheduleRenderMessages === 'function') scheduleRenderMessages();
+          else renderMessages();
           if (atBottom && ml) ml.scrollTop = 0;
         }
       } else if (!msg.fromMe) {
@@ -438,6 +522,10 @@ function initSocket() {
     if (!data || !data.sessionId) return;
     invalidateLiveCache(data.sessionId, ['messages', 'chats', 'chat-info', 'media-list']);
     if (data.sessionId !== state.activeSessionId) return;
+    if (_isSocketUiStandby()) {
+      _markSocketStandbyDirty(['chats', 'messages']);
+      return;
+    }
     const msg = data.message;
     if (msg) {
       const directTarget = String(msg.chatId || '').trim();
@@ -455,7 +543,8 @@ function initSocket() {
         const existing = state.messages.find(m => m.id === msg.id);
         if (!existing) {
           state.messages = [msg, ...state.messages];
-          renderMessages();
+          if (typeof scheduleRenderMessages === 'function') scheduleRenderMessages();
+          else renderMessages();
         }
       }
     }
@@ -464,6 +553,10 @@ function initSocket() {
   socket.on('presence.update', (data) => {
     if (!data || !data.sessionId || data.sessionId !== state.activeSessionId) return;
     invalidateLiveCache(data.sessionId, ['chat-info', 'contacts-profile']);
+    if (_isSocketUiStandby()) {
+      _markSocketStandbyDirty(['chatInfo']);
+      return;
+    }
     const rawPresences = data.presences || {};
     const chatId = data.chatId || data.id || '';
     if (!chatId) return;
@@ -514,11 +607,12 @@ function initSocket() {
         const pr = p.lastKnownPresence || p.presence;
         return pr === 'available' || pr === 'composing' || pr === 'recording';
       }).length;
-      _groupOnlineCount[chatId] = onlineCount;
-      // Trigger chat list re-render to show updated dot
-      if (typeof renderChats === 'function') {
-        clearTimeout(_groupOnlineCount._renderTimer);
-        _groupOnlineCount._renderTimer = setTimeout(renderChats, 300);
+      const previousOnlineCount = Number(_groupOnlineCount[chatId] || 0);
+      if (previousOnlineCount !== onlineCount) {
+        _groupOnlineCount[chatId] = onlineCount;
+        if (typeof updateGroupOnlineCountBadge === 'function') {
+          updateGroupOnlineCountBadge(chatId, onlineCount);
+        }
       }
     }
 
@@ -673,15 +767,27 @@ function initSocket() {
       }
     }, 1000);
   };
-  socket.on('chat.upsert', (data) => { invalidateLiveCache(data?.sessionId, ['chats', 'chat-info', 'messages']); refreshChats(); });
-  socket.on('chats.upsert', (data) => { invalidateLiveCache(data?.sessionId, ['chats', 'chat-info', 'messages']); refreshChats(); });
-  socket.on('chat.update', (data) => { invalidateLiveCache(data?.sessionId, ['chats', 'chat-info', 'messages']); refreshChats(); });
-  socket.on('chats.update', (data) => { invalidateLiveCache(data?.sessionId, ['chats', 'chat-info', 'messages']); refreshChats(); });
+  const handleChatListRefreshEvent = (data) => {
+    invalidateLiveCache(data?.sessionId, ['chats', 'chat-info', 'messages']);
+    if (_isSocketUiStandby()) {
+      _markSocketStandbyDirty(['chats']);
+      return;
+    }
+    refreshChats();
+  };
+  socket.on('chat.upsert', handleChatListRefreshEvent);
+  socket.on('chats.upsert', handleChatListRefreshEvent);
+  socket.on('chat.update', handleChatListRefreshEvent);
+  socket.on('chats.update', handleChatListRefreshEvent);
   // history.sync fires after Baileys messaging-history.set; append only fresh rows for the active chat.
   socket.on('history.sync', (data) => {
     const eventSessionId = data?.sessionId || state.activeSessionId;
     invalidateLiveCache(eventSessionId, ['chats', 'messages', 'chat-info', 'contacts', 'contacts-profile', 'groups', 'communities', 'newsletters', 'calls', 'media-list']);
     if (!eventSessionId || eventSessionId !== state.activeSessionId || !isActiveSessionConnected()) return;
+    if (_isSocketUiStandby()) {
+      _markSocketStandbyDirty(['chats', 'messages', 'chatInfo', 'communities', 'calls']);
+      return;
+    }
     scheduleHistorySyncReload(eventSessionId);
   });
 
@@ -689,6 +795,10 @@ function initSocket() {
     const eventSessionId = data?.sessionId || state.activeSessionId;
     invalidateLiveCache(eventSessionId, ['chats', 'groups', 'communities', 'chat-info', 'messages']);
     if (!eventSessionId || eventSessionId !== state.activeSessionId || !isActiveSessionConnected()) return;
+    if (_isSocketUiStandby()) {
+      _markSocketStandbyDirty(['chats', 'chatInfo', 'communities']);
+      return;
+    }
     debouncedLoadChats();
     if (state.activeScreen === 'communities' && typeof loadCommunitiesPanel === 'function') {
       loadCommunitiesPanel();
@@ -697,6 +807,10 @@ function initSocket() {
 
   const handleChatDelete = (data) => {
     invalidateLiveCache(data?.sessionId || state.activeSessionId, ['chats', 'messages', 'chat-info', 'media-list']);
+    if (_isSocketUiStandby()) {
+      _markSocketStandbyDirty(['chats', 'messages']);
+      return;
+    }
     debouncedLoadChats();
     if (state.activeChatId) loadMessages();
   };
@@ -705,6 +819,10 @@ function initSocket() {
 
   const handleGroupUpdate = (data) => {
     invalidateLiveCache(data?.sessionId || state.activeSessionId, ['groups', 'communities', 'chats', 'chat-info', 'messages']);
+    if (_isSocketUiStandby()) {
+      _markSocketStandbyDirty(['chats', 'chatInfo', 'communities']);
+      return;
+    }
     debouncedLoadChats();
     if (isActiveSessionConnected()) {
       // Invalidate client cache for active chat so next load gets fresh data
@@ -719,6 +837,10 @@ function initSocket() {
   const handleGroupParticipantsUpdate = (data) => {
     invalidateLiveCache(data?.sessionId || state.activeSessionId, ['groups', 'chat-info', 'messages']);
     if (!isActiveSessionConnected()) return;
+    if (_isSocketUiStandby()) {
+      _markSocketStandbyDirty(['chatInfo', 'communities']);
+      return;
+    }
     if (state.activeSessionId && state.activeChatId)
       delete _chatInfoCache[`${state.activeSessionId}:${state.activeChatId}`];
     loadChatInfo();
@@ -726,11 +848,22 @@ function initSocket() {
   socket.on('group.participants', handleGroupParticipantsUpdate);
   socket.on('group-participants.update', handleGroupParticipantsUpdate);
 
-  const handleContactRefresh = (data) => { invalidateLiveCache(data?.sessionId || state.activeSessionId, ['contacts', 'contacts-profile', 'chat-info', 'chats']); debouncedLoadChats(); };
+  const handleContactRefresh = (data) => {
+    invalidateLiveCache(data?.sessionId || state.activeSessionId, ['contacts', 'contacts-profile', 'chat-info', 'chats']);
+    if (_isSocketUiStandby()) {
+      _markSocketStandbyDirty(['chats', 'chatInfo']);
+      return;
+    }
+    debouncedLoadChats();
+  };
   socket.on('contacts.upsert', handleContactRefresh);
 
   const handleContactUpdate = (data) => {
     invalidateLiveCache(data?.sessionId || state.activeSessionId, ['contacts', 'contacts-profile', 'chat-info', 'chats']);
+    if (_isSocketUiStandby()) {
+      _markSocketStandbyDirty(['chats', 'chatInfo']);
+      return;
+    }
     debouncedLoadChats();
     if (isActiveSessionConnected()) {
       if (state.activeSessionId && state.activeChatId)
@@ -743,6 +876,10 @@ function initSocket() {
 
   socket.on('call', (data) => {
     invalidateLiveCache(data?.sessionId || state.activeSessionId, ['calls', 'messages', 'chats']);
+    if (_isSocketUiStandby()) {
+      _markSocketStandbyDirty(['calls', 'messages', 'chats']);
+      return;
+    }
     // Call events now appear inline in the chat view when the chat is open
     if (state.activeChatId) loadMessages();
   });
@@ -751,6 +888,10 @@ function initSocket() {
   socket.on('message.update', (data) => {
     invalidateLiveCache(data?.sessionId, ['messages', 'chats', 'chat-info', 'media-list']);
     if (!data || !data.update || data.sessionId !== state.activeSessionId) return;
+    if (_isSocketUiStandby()) {
+      _markSocketStandbyDirty(['chats', 'messages']);
+      return;
+    }
     const updates = Array.isArray(data.update) ? data.update : [data.update];
     const hasPollUpdates = updates.some((u) => Array.isArray(u?.update?.pollUpdates) && u.update.pollUpdates.length);
     const hasEventResponses = updates.some((u) => Array.isArray(u?.update?.eventResponses) && u.update.eventResponses.length);
@@ -813,7 +954,10 @@ function initSocket() {
     }
     if (changed) {
       renderChats();
-      if (timelineChanged || !document.querySelector('[data-ack-id]')) renderMessages();
+      if (timelineChanged || !document.querySelector('[data-ack-id]')) {
+        if (typeof scheduleRenderMessages === 'function') scheduleRenderMessages();
+        else renderMessages();
+      }
     }
   });
 
@@ -822,6 +966,10 @@ function initSocket() {
   socket.on('message.reaction', (data) => {
     invalidateLiveCache(data?.sessionId, ['messages', 'chats']);
     if (!data || data.sessionId !== state.activeSessionId) return;
+    if (_isSocketUiStandby()) {
+      _markSocketStandbyDirty(['messages']);
+      return;
+    }
     const reactionList = data.reactions || data.reaction || [];
     const reactions = Array.isArray(reactionList) ? reactionList : [reactionList];
     reactions.forEach((r) => {
@@ -846,6 +994,10 @@ function initSocket() {
   const handleMessageRevocation = (data) => {
     invalidateLiveCache(data?.sessionId, ['messages', 'chats', 'media-list']);
     if (!data || data.sessionId !== state.activeSessionId) return;
+    if (_isSocketUiStandby()) {
+      _markSocketStandbyDirty(['chats', 'messages']);
+      return;
+    }
     const ids = Array.isArray(data.ids)
       ? data.ids
       : [data.id, data.key?.id].filter(Boolean);
@@ -857,7 +1009,10 @@ function initSocket() {
         changed = true;
       }
     }
-    if (changed) renderMessages();
+    if (changed) {
+      if (typeof scheduleRenderMessages === 'function') scheduleRenderMessages();
+      else renderMessages();
+    }
   };
   // Message deletion/revoke from another device
   socket.on('message.delete', handleMessageRevocation);
@@ -867,6 +1022,10 @@ function initSocket() {
     invalidateLiveCache(data?.sessionId || state.activeSessionId, ['contacts', 'contacts-profile', 'chat-info', 'chats']);
     const pictureUrl = typeof sanitizeAvatarUrl === 'function' ? sanitizeAvatarUrl(data?.profilePicture) : String(data?.profilePicture || '').trim();
     if (!data || !data.chatId || !pictureUrl) return;
+    if (_isSocketUiStandby()) {
+      _markSocketStandbyDirty(['chats', 'chatInfo']);
+      return;
+    }
     // Update in state
     const chat = state.chats.find((c) => c.id === data.chatId);
     if (chat) {

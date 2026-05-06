@@ -14674,3 +14674,22 @@ Result:
 - preserved saved-run detail copy behavior by loading the fetched run log into the console JSON cache before opening details
 - validation:
   - `node --check automation/app-automation.js`
+
+## 2026-05-06 - Dashboard standby CPU optimization
+
+- measured local idle CPU first: the WhatsAPI backend was calm while Chrome processes carried the visible CPU load, pointing to dashboard event/render churn rather than a Node spin loop
+- changed group presence handling to update the visible online badge in place when the count changes, avoiding full chat-list reconciliation on frequent `presence.update` events
+- added `scheduleRenderMessages()` so bursty socket message/update/revoke events coalesce timeline renders into a single animation frame
+- capped scheduled-message processing to `SCHEDULED_MESSAGE_LIMIT_MAX` rows per tick so a large due backlog yields between batches instead of monopolizing the event loop
+- added hidden-tab standby handling for Socket.IO events: the socket stays connected for reliability and notifications, but presence, list, timeline, chat-info, call, community, reaction, revoke, and profile-picture UI refreshes are marked dirty and flushed when the tab becomes visible
+- changed scheduled-message maintenance from fixed polling to an adaptive timeout that sleeps up to `SCHEDULED_MESSAGES_IDLE_INTERVAL_MS` when no pending send is due, wakes near the next due send, and loops quickly while backlog remains
+- validation:
+  - `node --check dashboard/app-chats.js`
+  - `node --check dashboard/app-socket.js`
+  - `node --check dashboard/app-messages.js`
+  - `node --check api/core/maintenance.js`
+  - `node --check api/whatsapp/que.js`
+  - `npm test`
+  - restarted `http://localhost:3000` and confirmed `GET /api/health`
+  - measured fresh backend idle CPU at `0.109s` over 5 seconds with about `72 MB` working set after restart/restore
+  - Playwright smoke loaded the login screen and confirmed `updateGroupOnlineCountBadge`, `scheduleRenderMessages`, `flushSocketStandbyDirty`, and `_markSocketStandbyDirty` are available; the only console error was the expected unauthenticated `/api/me` 401
