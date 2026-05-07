@@ -1,5 +1,15 @@
 # WhatsApi Rewrite Log
 
+## 2026-05-07 - Swagger Authorize API key auth
+
+- added Swagger/OpenAPI API key authorization for the `x-api-key` header accepted by `Auth.api`
+- marked public docs/login/link-resolution routes as unauthenticated while protected API routes now advertise API key auth for Swagger Try it out
+- styled Swagger UI's `Authorize` button with the WhatsApp green treatment and enabled persisted authorization values
+- validation:
+  - `node --check api/core/swagger.js`
+  - `node --check api/ui/docs.js`
+  - docs-only Playwright render confirmed the green `Authorize` button is visible and `/api-docs.json` exposes API key auth
+
 ## 2026-05-05 - Automation saved-run and pending-context cleanup
 
 - added a per-row trash icon to the automation flow Logs modal so individual saved console runs can be deleted without clearing the whole list

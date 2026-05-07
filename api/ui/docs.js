@@ -4,9 +4,31 @@ function registerDocsRoutes(app, options = {}) {
         .swagger-ui .topbar { display: none }
         .swagger-ui .info { margin: 20px 0 }
         .swagger-ui .info .title { color: #25D366 }
+        .swagger-ui .auth-wrapper .authorize {
+          border-color: #25D366;
+          color: #25D366;
+          border-radius: 4px;
+          box-shadow: none;
+        }
+        .swagger-ui .auth-wrapper .authorize svg {
+          fill: #25D366;
+        }
+        .swagger-ui .auth-wrapper .authorize:hover,
+        .swagger-ui .auth-wrapper .authorize:focus {
+          background: rgba(37, 211, 102, 0.08);
+          border-color: #1fc95f;
+          color: #1fc95f;
+        }
+        .swagger-ui .auth-wrapper .authorize:hover svg,
+        .swagger-ui .auth-wrapper .authorize:focus svg {
+          fill: #1fc95f;
+        }
     `,
     customSiteTitle: 'WhatsApi - Documentation',
     customfavIcon: '/media/favicon.ico',
+    swaggerOptions: {
+      persistAuthorization: true,
+    },
   };
 
   let swaggerUi = null;

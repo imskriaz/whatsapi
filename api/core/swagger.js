@@ -16,6 +16,21 @@ const GROUP_ORDER = [
   'Business', 'Automation', 'Links', 'Admin', 'Logs', 'Admin Debug',
 ];
 
+const AUTH_SECURITY = [
+  { ApiKeyAuth: [] },
+];
+
+const PUBLIC_OPERATIONS = new Set([
+  'GET /api-docs.json',
+  'GET /api/health',
+  'POST /api/login',
+  'POST /api/logout',
+  'POST /api/register',
+  'GET /api/magic-link-info',
+  'POST /api/sessions/link',
+  'POST /api/auth/link',
+]);
+
 const ROUTE_SOURCES = [
   '../auth/account.js',
   '../auth/links.js',
@@ -151,6 +166,10 @@ function queryParameters(apiPath) {
   return queryHints;
 }
 
+function isPublicOperation(method, apiPath) {
+  return PUBLIC_OPERATIONS.has(`${String(method || '').toUpperCase()} ${apiPath}`);
+}
+
 function operationFor(method, apiPath) {
   const group = inferGroup(apiPath, method);
   const category = categoryForGroup(group);
@@ -172,6 +191,7 @@ function operationFor(method, apiPath) {
     'x-group': group,
     'x-endpoint-label': labelFor(method, apiPath),
   };
+  op.security = isPublicOperation(method, apiPath) ? [] : AUTH_SECURITY;
   if (example) {
     op.requestBody = {
       required: false,
@@ -236,5 +256,15 @@ module.exports = {
   servers: [{ url: '/' }],
   tags: GROUP_ORDER.map((name) => ({ name })),
   'x-api-categories': API_CATEGORIES,
+  components: {
+    securitySchemes: {
+      ApiKeyAuth: {
+        type: 'apiKey',
+        in: 'header',
+        name: 'x-api-key',
+        description: 'User API key or configured master API key.',
+      },
+    },
+  },
   paths: buildPaths(),
 };
