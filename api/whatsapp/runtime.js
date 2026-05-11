@@ -99,6 +99,10 @@ const SESSION_RECONNECT_MAX_MS = Math.max(Number(process.env.SESSION_RECONNECT_M
 const SESSION_RECONNECT_JITTER_MS = Math.max(Number(process.env.SESSION_RECONNECT_JITTER_MS || 750) || 750, 0);
 const SESSION_CONNECTION_LOCK_TTL_MS = Math.max(Number(process.env.SESSION_CONNECTION_LOCK_TTL_MS || 120000) || 120000, 30000);
 const BAILEYS_CONNECT_TIMEOUT_MS = Math.max(Number(process.env.BAILEYS_CONNECT_TIMEOUT_MS || 20000) || 20000, 5000);
+const SESSION_CONNECT_STALE_MS = Math.max(
+  Number(process.env.SESSION_CONNECT_STALE_MS || Math.max(BAILEYS_CONNECT_TIMEOUT_MS * 3, 60000)) || Math.max(BAILEYS_CONNECT_TIMEOUT_MS * 3, 60000),
+  BAILEYS_CONNECT_TIMEOUT_MS + 5000,
+);
 const BAILEYS_KEEPALIVE_INTERVAL_MS = Math.max(Number(process.env.BAILEYS_KEEPALIVE_INTERVAL_MS || 30000) || 30000, 10000);
 const AUTOMATION_RUN_LOG_MAX = 50;
 const BAILEYS_VERSION_CACHE_MS = Math.max(Number(process.env.BAILEYS_VERSION_CACHE_MS || 60 * 60 * 1000) || (60 * 60 * 1000), 60000);
@@ -2661,6 +2665,7 @@ class SessionRuntime {
     this.socket = null;
     this.connectPromise = null;
     this.connectionStatus = 'disconnected';
+    this.connectionStartedAt = null;
     this.isConnected = false;
     this.qrCode = null;
     this.qrSequence = 0;
@@ -3116,7 +3121,8 @@ class SessionRuntime {
     this.qrCode = this.getMeta('qrCode', null) || null;
 
     const persistedStatus = String(summary.status || summary.connectionStatus || 'disconnected').trim().toLowerCase() || 'disconnected';
-    this.connectionStatus = persistedStatus === 'connected' ? 'disconnected' : persistedStatus;
+    this.connectionStatus = ['connected', 'connecting'].includes(persistedStatus) ? 'disconnected' : persistedStatus;
+    this.connectionStartedAt = null;
     this.isConnected = false;
     this.phoneNumber = summary.phoneNumber || null;
     this.name = sanitizeSessionIdentityName(summary.name, this.sessionId);
@@ -4342,8 +4348,10 @@ class SessionRuntime {
 
     if (this.shouldAutoReconnect()) {
       this.connectionStatus = 'connecting';
+      this.connectionStartedAt = Date.now();
     } else if (!['logged_out', 'conflict'].includes(this.connectionStatus)) {
       this.connectionStatus = 'disconnected';
+      this.connectionStartedAt = null;
     }
 
     this.persistSummary();
@@ -6936,6 +6944,7 @@ class SessionRuntime {
       status: this.connectionStatus,
       connectionStatus: this.connectionStatus,
       isConnected: this.isConnected,
+      connectionStartedAt: this.connectionStartedAt || null,
       phoneNumber: this.phoneNumber,
       name: this.name,
       qrSequence: this.qrSequence,
@@ -7139,6 +7148,7 @@ class SessionRuntime {
 
     this.isConnected = false;
     this.connectionStatus = 'disconnected';
+    this.connectionStartedAt = null;
     this.clearQr();
     this.persistSummary();
   }
@@ -7146,6 +7156,44 @@ class SessionRuntime {
   clearQr() {
     this.qrCode = null;
     this.qrUpdatedAt = null;
+  }
+
+  isConnectingStale(now = Date.now(), staleMs = SESSION_CONNECT_STALE_MS) {
+    if (this.isConnected || this.connectionStatus !== 'connecting') return false;
+    if (this.connectPromise) return false;
+    const startedAt = Number(this.connectionStartedAt || 0) || 0;
+    if (!startedAt) return true;
+    const ageMs = Number(now || Date.now()) - startedAt;
+    return ageMs >= Math.max(Number(staleMs || SESSION_CONNECT_STALE_MS) || SESSION_CONNECT_STALE_MS, 1000);
+  }
+
+  recoverStaleConnecting(reason = 'stale_connecting') {
+    if (!this.isConnectingStale()) return false;
+    const socket = this.socket;
+    this.appendRawEvent('connection.stale_connecting.recovered', {
+      reason,
+      connectionStartedAt: this.connectionStartedAt || null,
+      staleMs: this.connectionStartedAt ? Date.now() - this.connectionStartedAt : null,
+    });
+    if (socket) {
+      this.ignoredSockets.add(socket);
+      try {
+        if (typeof socket.end === 'function') {
+          socket.end(new Error('Restarting stale connecting session'));
+        } else if (socket?.ws?.close) {
+          socket.ws.close();
+        }
+      } catch {}
+    }
+    this.socket = null;
+    this.isConnected = false;
+    this.connectionStatus = 'disconnected';
+    this.connectionStartedAt = null;
+    this.clearQr();
+    this.releaseConnectionLock();
+    this.persistSummary();
+    wsManager.emitConnectionStatus(this.sessionId, 'disconnected', { reason });
+    return true;
   }
 
   nextReconnectDelay(fallbackDelayMs = SESSION_RECONNECT_BASE_MS) {
@@ -7167,6 +7215,7 @@ class SessionRuntime {
         this.appendRawEvent('connection.reconnect.error', { message: error?.message || String(error) });
         if (!this.shouldAutoReconnect()) return;
         this.connectionStatus = 'connecting';
+        this.connectionStartedAt = Date.now();
         this.isConnected = false;
         this.persistSummary();
         wsManager.emitConnectionStatus(this.sessionId, 'connecting', { retry: true });
@@ -7186,6 +7235,7 @@ class SessionRuntime {
     if (update.qr) {
       this.reconnectAttempt = 0;
       this.connectionStatus = 'qr_ready';
+      this.connectionStartedAt = null;
       this.isConnected = false;
       this.qrSequence += 1;
       this.qrUpdatedAt = Date.now();
@@ -7213,6 +7263,7 @@ class SessionRuntime {
         return;
       }
       this.connectionStatus = 'connecting';
+      this.connectionStartedAt = this.connectionStartedAt || Date.now();
       this.isConnected = false;
       this.persistSummary();
       wsManager.emitConnectionStatus(this.sessionId, 'connecting');
@@ -7222,6 +7273,7 @@ class SessionRuntime {
     if (update.connection === 'open') {
       this.reconnectAttempt = 0;
       this.connectionStatus = 'connected';
+      this.connectionStartedAt = null;
       this.isConnected = true;
       this.connectionBlockedByReplacement = false;
       this.writeConnectionLock();
@@ -7278,12 +7330,14 @@ class SessionRuntime {
       if (loggedOut) {
         this.reconnectAttempt = 0;
         this.connectionStatus = 'logged_out';
+        this.connectionStartedAt = null;
         this.releaseConnectionLock();
         this.persistSummary();
         wsManager.emitLoggedOut(this.sessionId);
       } else if (connectionReplaced) {
         this.reconnectAttempt = 0;
         this.connectionStatus = 'conflict';
+        this.connectionStartedAt = null;
         this.connectionBlockedByReplacement = true;
         this.releaseConnectionLock();
         if (sourceSocket) this.ignoredSockets.add(sourceSocket);
@@ -7298,12 +7352,14 @@ class SessionRuntime {
         wsManager.emitConnectionStatus(this.sessionId, 'conflict', { reason: 'connection_replaced' });
       } else if (shouldReconnect) {
         this.connectionStatus = 'connecting';
+        this.connectionStartedAt = Date.now();
         this.writeConnectionLock();
         this.persistSummary();
         wsManager.emitConnectionStatus(this.sessionId, 'connecting', { restartRequired });
         this.scheduleReconnect(restartRequired ? 150 : this.nextReconnectDelay());
       } else {
         this.connectionStatus = 'disconnected';
+        this.connectionStartedAt = null;
         this.releaseConnectionLock();
         this.persistSummary();
         wsManager.emitConnectionStatus(this.sessionId, this.connectionStatus);
@@ -7474,6 +7530,7 @@ class SessionRuntime {
       }
 
       this.connectionStatus = 'connecting';
+      this.connectionStartedAt = Date.now();
       this.writeConnectionLock();
       this.persistSummary();
       wsManager.emitConnectionStatus(this.sessionId, 'connecting');
@@ -12942,6 +12999,7 @@ class SessionRuntime {
 
     this.socket = null;
     this.connectionStatus = 'disconnected';
+    this.connectionStartedAt = null;
     this.isConnected = false;
     this.manualDisconnectRequested = false;
     this.lastOwnPresenceSent = null;
@@ -12966,6 +13024,7 @@ class SessionRuntime {
       status: this.connectionStatus,
       connectionStatus: this.connectionStatus,
       isConnected: this.isConnected,
+      connectionStartedAt: this.connectionStartedAt || null,
       phoneNumber: this.phoneNumber,
       name: this.name || null,
       metadata: this.metadata || {},

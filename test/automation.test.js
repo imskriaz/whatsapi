@@ -434,6 +434,85 @@ async function withPendingContextDb(fn) {
     }
   });
 
+  await runTest('stale connecting runtime resets for fresh reconnect', async () => {
+    await withRuntime(async (runtime) => {
+      let ended = 0;
+      runtime.socket = {
+        end: () => {
+          ended += 1;
+        },
+      };
+      runtime.connectionStatus = 'connecting';
+      runtime.connectionStartedAt = Date.now() - (5 * 60 * 1000);
+      runtime.isConnected = false;
+      runtime.writeConnectionLock();
+
+      assert.strictEqual(runtime.isConnectingStale(), true);
+      assert.strictEqual(runtime.recoverStaleConnecting('test'), true);
+      assert.strictEqual(ended, 1);
+      assert.strictEqual(runtime.socket, null);
+      assert.strictEqual(runtime.connectionStatus, 'disconnected');
+      assert.strictEqual(runtime.connectionStartedAt, null);
+      assert.strictEqual(runtime.isConnected, false);
+      assert.strictEqual(fs.existsSync(runtime.connectionLockPath), false);
+      const event = runtime.db.prepare(`
+        SELECT event_type, payload
+        FROM ingest_events
+        WHERE event_type = 'connection.stale_connecting.recovered'
+        ORDER BY id DESC
+        LIMIT 1
+      `).get();
+      assert.ok(event, 'expected stale recovery event to be retained');
+      assert.match(event.payload, /"reason":"test"/);
+    });
+  });
+
+  await runTest('session connect restarts stale connecting runtime', async () => {
+    const sessionId = `codex_stale_connect_${process.pid}_${Date.now()}`;
+    const previousSession = manager.sessions.get(sessionId);
+    let connectCalls = 0;
+    let recoverCalls = 0;
+    const fakeSession = {
+      sessionId,
+      isConnected: false,
+      connectPromise: null,
+      connectionStatus: 'connecting',
+      updateConfig: () => {},
+      recoverStaleConnecting: () => {
+        recoverCalls += 1;
+        fakeSession.connectionStatus = 'disconnected';
+        return true;
+      },
+      isConnectingStale: () => fakeSession.connectionStatus === 'connecting',
+      getInfo: () => ({
+        sessionId,
+        status: fakeSession.connectionStatus,
+        connectionStatus: fakeSession.connectionStatus,
+        isConnected: false,
+        metadata: {},
+        webhooks: [],
+      }),
+      connect: async () => {
+        connectCalls += 1;
+        fakeSession.connectionStatus = 'connecting';
+      },
+    };
+
+    manager.sessions.set(sessionId, fakeSession);
+    try {
+      const result = await manager.createSession(sessionId, { metadata: { test: true } });
+      assert.strictEqual(result.success, true);
+      assert.strictEqual(result.message, 'Session initialized');
+      assert.strictEqual(recoverCalls, 1);
+      assert.strictEqual(connectCalls, 1);
+    } finally {
+      manager.sessions.delete(sessionId);
+      manager.sessionSummaries.delete(sessionId);
+      manager.runtimeAccess.delete(sessionId);
+      if (previousSession) manager.sessions.set(sessionId, previousSession);
+    }
+  });
+
   await runTest('session list hydrates stored sessions before background restore', async () => {
     const sessionId = 'test_restore_visible_session';
     const previousSummaries = manager.sessionSummaries;

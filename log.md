@@ -14729,6 +14729,29 @@ Result:
   - VM smoke confirmed `canOpenSessionPicker()` returns true for a `user_magic_link` login with sessions returned by the API, and false for `stoken_magic_link` / server-injected session magic links
   - `npm test` passed after rerun; the first pass hit a transient Windows `EBUSY` cleanup lock on a temporary test SQLite file
 
+## 2026-05-11 - Hosted stoken shell hardening
+
+- changed [api/ui/app-shell.js](/d:/Projects/whatsapi/api/ui/app-shell.js) so the dynamic dashboard shell sends `Cache-Control: no-store` and related no-cache headers for every root/app render, preventing hosted proxies or browsers from reusing a normal login shell for `?stoken=...`
+- changed short session-token shell redemption to tolerate a repeated first render by only incrementing `session_links.used_count` for one-time links before the first accepted shell render, while still rejecting rows that are clearly over the one-time limit
+- validation:
+  - `node --check api/ui/app-shell.js`
+  - live `http://localhost:3000?stoken=ck_4bf330572b62c6ade4c152282530c14986747f2c045178ee` rendered `window.MAGIC_MODE = true`, session `session_motpxtxk_r90kk0`, label `Roni`, and role `admin`
+  - live response headers included the expected no-store cache policy after server restart
+  - `npm test`
+
+## 2026-05-11 - Stale connecting session recovery
+
+- reproduced the hosted symptom on `https://wa.atebd.com/`: login worked, but sessions `session_motoyxr5_dg3skd` and `session_motpbg4h_158lls` stayed at `connecting` with no QR even after forced `/api/sessions/:id/connect?force=true`
+- changed [api/whatsapp/runtime.js](/d:/Projects/whatsapi/api/whatsapp/runtime.js) so Baileys `connecting` state records `connectionStartedAt`, persists it, and treats overlong connects as stale; stale sockets are closed, the local connection lock is released, and the session is moved back to `disconnected` so a fresh connect can start
+- changed [api/whatsapp/manager.js](/d:/Projects/whatsapi/api/whatsapp/manager.js) so disk-restored `connected` or `connecting` summaries are restartable, and keepalive/access/create paths recover stale connecting runtimes instead of treating them as active forever
+- validation:
+  - `node --check api/whatsapp/runtime.js`
+  - `node --check api/whatsapp/manager.js`
+  - `npm test` passed after rerun; the first pass hit the known transient Windows `EBUSY` cleanup lock on a temporary test SQLite file
+  - added regression coverage in [test/automation.test.js](/d:/Projects/whatsapi/test/automation.test.js) for stale connecting runtime reset and manager reconnect restart
+  - `node --check test/automation.test.js`
+  - `npm test`
+
 ## 2026-05-06 - Community group lists open normally
 
 - changed the chat-header community group switcher so linked groups render as normal openable rows instead of splitting into `Joined` and `Can join`

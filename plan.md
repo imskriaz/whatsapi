@@ -1070,6 +1070,8 @@ The backend rewrite is only done when all of these are true:
 
 ## Bugs
 
+- [x] Hosted sessions stuck forever at `connecting` now recover through the shared WhatsApp runtime: persisted `connecting` snapshots reload as restartable, live connects get a stale timeout, and keepalive/access paths close stale sockets before starting a fresh Baileys connection.
+- [x] Hosted `?stoken=` session magic links now render the dynamic app shell with explicit no-store headers and tolerate a repeated first render, so a proxy/browser/server retry cannot cache or consume the link into the normal login page before the dashboard boots.
 - [x] User-token magic-link logins now keep the top session switcher available for owned sessions, while session-scoped `?token=` and `?stoken=` links stay locked to their shared session.
 - [x] Short session magic links opened as `/?stoken=...` now bootstrap through the server-injected scoped magic-link shell and authenticate follow-up API calls with `X-Magic-Token`, so visitors no longer fall through to the normal login page after token redemption.
 - [x] Automation Run once links use Run once wording, show `1x` on the connection badge, skip only the run-once target on repeat matches or when any pending follow-up context is active, and continue downstream typing/lookup nodes; send waits now measure the gap from the previous completed send to the current send instead of sleeping from trigger time, delayed queued or bulk sends globally keep composing/recording presence visible until each message is sent, and control sends share the queue without fake typing.

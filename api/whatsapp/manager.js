@@ -73,7 +73,7 @@ function isProcessAlive(pid) {
 function normalizeSessionConnectionState(sessionInfo, { fromDisk = false } = {}) {
   const rawStatus = String(sessionInfo?.status || sessionInfo?.connectionStatus || 'disconnected').trim().toLowerCase() || 'disconnected';
   let status = rawStatus;
-  if (fromDisk && status === 'connected') {
+  if (fromDisk && ['connected', 'connecting'].includes(status)) {
     status = 'disconnected';
   }
   const isConnected = !fromDisk
@@ -159,6 +159,7 @@ class SessionManager {
       qrCode: null,
       qrSequence: Number(summary?.qrSequence || 0) || 0,
       qrUpdatedAt: summary?.qrUpdatedAt || null,
+      connectionStartedAt: null,
     };
   }
 
@@ -185,6 +186,7 @@ class SessionManager {
       qrCode: sessionInfo?.qrCode || null,
       qrSequence: Number(sessionInfo?.qrSequence || 0) || 0,
       qrUpdatedAt: sessionInfo?.qrUpdatedAt || null,
+      connectionStartedAt: connectionState.status === 'connecting' ? (Number(sessionInfo?.connectionStartedAt || 0) || Date.now()) : null,
     };
     this.sessionSummaries.set(normalizedId, summary);
     return summary;
@@ -208,6 +210,9 @@ class SessionManager {
     if (isInternalSessionId(normalizedId)) return null;
     const live = this.sessions.get(normalizedId);
     if (live) {
+      if (typeof live.recoverStaleConnecting === 'function') {
+        live.recoverStaleConnecting('summary');
+      }
       return this.updateSessionSummary(live.getInfo());
     }
     const cached = this.sessionSummaries.get(normalizedId);
@@ -246,6 +251,9 @@ class SessionManager {
     if (!live) return this.getSessionSummary(normalizedId);
 
     this.touchSession(normalizedId, reason);
+    if (typeof live.recoverStaleConnecting === 'function') {
+      live.recoverStaleConnecting(`manager:${reason}`);
+    }
     if (
       live.shouldAutoReconnect()
       && !live.isConnected
@@ -327,7 +335,8 @@ class SessionManager {
     if (obligationSessionIds?.has(normalizedId)) return 100;
     if (!obligationSessionIds && this.hasBackgroundObligations(normalizedId, summary)) return 100;
     const live = this.sessions.get(normalizedId);
-    if (live?.isConnected || live?.connectionStatus === 'connecting' || live?.connectPromise) return 80;
+    const staleConnecting = typeof live?.isConnectingStale === 'function' ? live.isConnectingStale() : false;
+    if (live?.isConnected || live?.connectPromise || (live?.connectionStatus === 'connecting' && !staleConnecting)) return 80;
     const access = this.runtimeAccess.get(normalizedId) || {};
     if (['heartbeat', 'access', 'restore', 'create'].includes(String(access.reason || '').trim())) return 40;
     return 10;
@@ -705,6 +714,9 @@ class SessionManager {
       this.invalidateStoredSessionIdsCache();
     } else {
       session.updateConfig(options);
+      if (typeof session.recoverStaleConnecting === 'function') {
+        session.recoverStaleConnecting(forceConnect ? 'force_connect' : 'create_existing');
+      }
       this.updateSessionSummary(session.getInfo());
       this.touchSession(normalizedId, 'create');
     }
@@ -916,14 +928,19 @@ class SessionManager {
       }
 
       const before = this.sessions.get(sessionId);
-      const wasActive = !!before && (before.isConnected || before.connectionStatus === 'connecting' || before.connectPromise);
+      if (typeof before?.recoverStaleConnecting === 'function') {
+        before.recoverStaleConnecting('keepalive');
+      }
+      const beforeStaleConnecting = typeof before?.isConnectingStale === 'function' ? before.isConnectingStale() : false;
+      const wasActive = !!before && (before.isConnected || before.connectPromise || (before.connectionStatus === 'connecting' && !beforeStaleConnecting));
       if (!wasActive && started >= SESSION_KEEPALIVE_CONNECT_BATCH_SIZE) {
         deferred += 1;
         continue;
       }
       const next = this.ensureAuthenticatedSessionConnecting(sessionId, 'keepalive');
       const after = this.sessions.get(sessionId);
-      const isActive = !!after && (after.isConnected || after.connectionStatus === 'connecting' || after.connectPromise);
+      const afterStaleConnecting = typeof after?.isConnectingStale === 'function' ? after.isConnectingStale() : false;
+      const isActive = !!after && (after.isConnected || after.connectPromise || (after.connectionStatus === 'connecting' && !afterStaleConnecting));
       if (!wasActive && isActive && next) started += 1;
     }
 
@@ -1054,7 +1071,11 @@ class SessionManager {
     for (const { sessionId, session, rank } of entries) {
       if (!session) continue;
       checked += 1;
-      if (session.isConnected || session.connectionStatus === 'connecting' || session.connectPromise) continue;
+      if (typeof session.recoverStaleConnecting === 'function') {
+        session.recoverStaleConnecting('idle_prune');
+      }
+      const staleConnecting = typeof session.isConnectingStale === 'function' ? session.isConnectingStale() : false;
+      if (session.isConnected || session.connectPromise || (session.connectionStatus === 'connecting' && !staleConnecting)) continue;
       if (
         KEEP_AUTHENTICATED_SESSIONS_CONNECTED
         && !this.isManuallyDisconnected(sessionId)

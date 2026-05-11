@@ -13,7 +13,7 @@ function registerAppShellRoutes(app, { getDb } = {}) {
   function isShortSessionLinkUsable(row, now) {
     if (!row) return false;
     if (row.expires_at && row.expires_at <= now) return false;
-    if (Number(row.one_time ?? 1) && Number(row.used_count || 0) > 0) return false;
+    if (Number(row.one_time ?? 1) && Number(row.used_count || 0) > 1) return false;
     return true;
   }
 
@@ -23,6 +23,13 @@ function registerAppShellRoutes(app, { getDb } = {}) {
     const stoken = req.query.stoken;
     const utoken = req.query.utoken;
     const inviteToken = req.query.invite || req.query.registrationInvite || req.query.registerToken || null;
+
+    res.set({
+      'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate, private',
+      Pragma: 'no-cache',
+      Expires: '0',
+      Vary: 'Accept-Encoding, Cookie, Authorization, X-User-Token, X-Session-Token, X-Magic-Token',
+    });
 
     if (utoken && db) {
       return res.render('app', {
@@ -67,9 +74,11 @@ function registerAppShellRoutes(app, { getDb } = {}) {
       const row = db.prepare('SELECT token, session_id, expires_at, used_count, one_time, label, role FROM session_links WHERE token = ?').get(stoken);
       if (isShortSessionLinkUsable(row, now)) {
         const role = Access.normalizeMagicLinkRole(row.role || 'viewer');
-        try {
-          db.prepare('UPDATE session_links SET used_count = COALESCE(used_count, 0) + 1 WHERE token = ?').run(stoken);
-        } catch {}
+        if (Number(row.one_time ?? 1) && Number(row.used_count || 0) < 1) {
+          try {
+            db.prepare('UPDATE session_links SET used_count = COALESCE(used_count, 0) + 1 WHERE token = ?').run(stoken);
+          } catch {}
+        }
         return res.render('app', {
           magicMode: true,
           magicSessionId: row.session_id,
