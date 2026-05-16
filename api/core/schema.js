@@ -210,6 +210,12 @@ function initializeControlDb(db, generateApiKey) {
   execIgnore(db, `ALTER TABLE users ADD COLUMN ip_allowlist TEXT`);
   execIgnore(db, `ALTER TABLE users ADD COLUMN totp_secret TEXT`);
   execIgnore(db, `ALTER TABLE users ADD COLUMN totp_enabled INTEGER DEFAULT 0`);
+  execIgnore(db, `ALTER TABLE users ADD COLUMN feature_ui_enabled INTEGER NOT NULL DEFAULT 1`);
+  execIgnore(db, `ALTER TABLE users ADD COLUMN feature_api_enabled INTEGER NOT NULL DEFAULT 1`);
+  execIgnore(db, `ALTER TABLE users ADD COLUMN feature_automation_enabled INTEGER NOT NULL DEFAULT 1`);
+  runIgnore(db, `UPDATE users SET feature_ui_enabled = 1 WHERE feature_ui_enabled IS NULL`);
+  runIgnore(db, `UPDATE users SET feature_api_enabled = 1 WHERE feature_api_enabled IS NULL`);
+  runIgnore(db, `UPDATE users SET feature_automation_enabled = 1 WHERE feature_automation_enabled IS NULL`);
 
   let usersNoKey = [];
   try {

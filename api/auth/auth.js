@@ -1,6 +1,7 @@
 const { getDbOrFail, jsonError } = require('../core/http');
 const { getMasterApiKey, isStrongSecret } = require('../core/security-config');
 const Access = require('../core/access');
+const { normalizeUserFeatures } = require('../core/user-features');
 const { normalizeSystemRole } = Access;
 const LOGIN_SESSION_TOUCH_INTERVAL_MS = Math.max(Number(process.env.LOGIN_SESSION_TOUCH_INTERVAL_MS || 60000) || 60000, 5000);
 const lastSeenWrites = new Map();
@@ -18,6 +19,9 @@ function resolveSessionPrincipal(db, token) {
              u.active,
              u.api_key,
              u.ip_allowlist,
+             u.feature_ui_enabled,
+             u.feature_api_enabled,
+             u.feature_automation_enabled,
              uls.id AS login_session_id,
              uls.label AS login_session_label,
              uls.source,
@@ -39,7 +43,7 @@ function resolveApiKeyPrincipal(db, apiKey) {
   try {
     return (
       db
-        .prepare('SELECT id, username, role, active, api_key, ip_allowlist FROM users WHERE api_key = ? LIMIT 1')
+        .prepare('SELECT id, username, role, active, api_key, ip_allowlist, feature_ui_enabled, feature_api_enabled, feature_automation_enabled FROM users WHERE api_key = ? LIMIT 1')
         .get(apiKey) || null
     );
   } catch {
@@ -109,11 +113,13 @@ function ipAllowed(ipAllowlist, req) {
 }
 
 function attachPrincipal(req, principal) {
+  const features = normalizeUserFeatures(principal);
   req.authUser = {
     id: principal.id,
     username: principal.username,
     role: normalizeSystemRole(principal.role) || principal.role,
     apiKey: principal.api_key || req?.authUser?.apiKey || null,
+    features,
   };
 
   if (principal.login_session_id) {
@@ -229,6 +235,9 @@ const Auth = {
       const principal = resolveApiKeyPrincipal(db, apiKey);
       if (!principal || !principal.active) {
         return jsonError(res, 403, 'Invalid API key');
+      }
+      if (!normalizeUserFeatures(principal).api) {
+        return jsonError(res, 403, 'API access is disabled for this user');
       }
 
       if (!ipAllowed(principal.ip_allowlist, req)) {

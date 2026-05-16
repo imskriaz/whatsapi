@@ -10,6 +10,11 @@ const { isSuperAdmin } = require('../core/route-utils');
 const { isStrongSecret } = require('../core/security-config');
 const { normalizeSystemRole } = require('../core/access');
 const {
+  normalizeFeaturePatch,
+  normalizeUserFeatures,
+  validateUserFeatures,
+} = require('../core/user-features');
+const {
   decryptMagicLinkPayload,
   generateApiKey,
   generateAutoUsername,
@@ -29,7 +34,57 @@ function serializeUserRow(row) {
   return {
     ...row,
     role: canonicalSystemRole(row.role, row.role),
+    features: normalizeUserFeatures(row),
   };
+}
+
+function parseStoredUser(rawUser) {
+  if (!rawUser) return null;
+  if (typeof rawUser === 'object') return rawUser;
+  try {
+    return JSON.parse(rawUser);
+  } catch {
+    return null;
+  }
+}
+
+function collectOwnedSessionIds(db, userId) {
+  const targetId = String(userId || '').trim();
+  const sessionIds = new Set();
+  if (!targetId) return [];
+
+  try {
+    const rows = db.prepare('SELECT session_id, user FROM sessions').all();
+    for (const row of rows || []) {
+      const ownerId = parseStoredUser(row?.user)?.id;
+      if (ownerId != null && String(ownerId) === targetId && row?.session_id) {
+        sessionIds.add(String(row.session_id));
+      }
+    }
+  } catch {}
+
+  try {
+    for (const session of manager.getAllSessions() || []) {
+      const ownerId = session?.userId ?? session?.user?.id;
+      if (ownerId != null && String(ownerId) === targetId && session?.sessionId) {
+        sessionIds.add(String(session.sessionId));
+      }
+    }
+  } catch {}
+
+  return [...sessionIds].filter(Boolean);
+}
+
+function purgeUserUiData(db, userId) {
+  const sessionIds = collectOwnedSessionIds(db, userId);
+  const sessions = sessionIds.map((sessionId) => manager.purgeSessionUiData(sessionId, {
+    preserveOutgoingMessages: true,
+  }));
+  let localContacts = 0;
+  try {
+    localContacts = Number(db.prepare('DELETE FROM login_session_contacts WHERE user_id = ?').run(userId)?.changes || 0) || 0;
+  } catch {}
+  return { sessions, localContacts };
 }
 
 function isLikelyEmail(value) {
@@ -222,7 +277,7 @@ usersRouter.get('/users', Auth.api, (req, res) => {
 
   try {
     const rows = db.prepare(
-      'SELECT id, username, role, active, api_key, name, email, phone, plan, session_limit, last_login_at, last_active FROM users ORDER BY id ASC'
+      'SELECT id, username, role, active, api_key, name, email, phone, plan, session_limit, last_login_at, last_active, feature_ui_enabled, feature_api_enabled, feature_automation_enabled FROM users ORDER BY id ASC'
     ).all();
     res.json({ success: true, data: (rows || []).map(serializeUserRow) });
   } catch {
@@ -273,6 +328,43 @@ usersRouter.put('/users/:id/active', Auth.api, (req, res) => {
     const result = db.prepare('UPDATE users SET active = ? WHERE id = ?').run(active, req.params.id);
     if (!result.changes) return jsonError(res, 404, 'User not found');
     res.json({ success: true, message: `User ${active ? 'activated' : 'deactivated'}` });
+  } catch {
+    jsonError(res, 500, 'Database error');
+  }
+});
+
+usersRouter.put('/users/:id/features', Auth.api, (req, res) => {
+  const db = getDbOrFail(res);
+  if (!db) return;
+  if (!isSuperAdmin(req.authUser)) return jsonError(res, 403, 'Super admin only');
+
+  try {
+    const row = db.prepare(
+      'SELECT id, username, feature_ui_enabled, feature_api_enabled, feature_automation_enabled FROM users WHERE id = ?'
+    ).get(req.params.id);
+    if (!row) return jsonError(res, 404, 'User not found');
+
+    const previous = normalizeUserFeatures(row);
+    const next = normalizeFeaturePatch(req.body || {}, row);
+    const validation = validateUserFeatures(next);
+    if (!validation.ok) return jsonError(res, 400, validation.message);
+
+    const result = db.prepare(
+      `UPDATE users
+       SET feature_ui_enabled = ?,
+           feature_api_enabled = ?,
+           feature_automation_enabled = ?
+       WHERE id = ?`
+    ).run(next.ui ? 1 : 0, next.api ? 1 : 0, next.automation ? 1 : 0, req.params.id);
+    if (!result.changes) return jsonError(res, 404, 'User not found');
+    const purge = previous.ui && !next.ui ? purgeUserUiData(db, row.id) : null;
+    globalDb.logAction(req.authUser?.id || null, req.authUser?.username || null, 'user_features_update', {
+      targetUserId: row.id,
+      targetUsername: row.username,
+      features: next,
+      purge,
+    }, req);
+    res.json({ success: true, message: 'Feature access updated', data: { features: next, purge } });
   } catch {
     jsonError(res, 500, 'Database error');
   }
@@ -391,7 +483,7 @@ usersRouter.get('/users/:id', Auth.api, (req, res) => {
 
   try {
     const row = db.prepare(
-      'SELECT id, username, role, active, api_key, name, email, phone, plan, session_limit, ip_allowlist, last_login_at, last_active FROM users WHERE id = ?'
+      'SELECT id, username, role, active, api_key, name, email, phone, plan, session_limit, ip_allowlist, last_login_at, last_active, feature_ui_enabled, feature_api_enabled, feature_automation_enabled FROM users WHERE id = ?'
     ).get(req.params.id);
     if (!row) return jsonError(res, 404, 'User not found');
     res.json({ success: true, data: serializeUserRow(row) });

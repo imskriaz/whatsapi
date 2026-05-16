@@ -419,6 +419,36 @@ class SessionManager {
     try { if (logsDb) compactSqliteDatabase(logsDb, { vacuum: false }); } catch {}
   }
 
+  purgeSessionUiData(sessionId, options = {}) {
+    const normalizedId = String(sessionId || '').trim();
+    if (!normalizedId) return { sessionId: normalizedId, changes: 0, skipped: 'missing_session_id' };
+    const live = this.sessions.get(normalizedId);
+    if (live && typeof live.purgeUiData === 'function') {
+      const result = live.purgeUiData(options);
+      this.updateSessionSummary(live.getInfo());
+      return { sessionId: normalizedId, live: true, changes: Number(result?.changes || 0) || 0 };
+    }
+
+    const sqlitePath = path.join(this.sessionsRoot, normalizedId, 'session.sqlite');
+    if (!fs.existsSync(sqlitePath)) {
+      return { sessionId: normalizedId, changes: 0, skipped: 'missing_sqlite' };
+    }
+
+    let db = null;
+    try {
+      closeCachedReadonlyDatabase(sqlitePath);
+      db = configureSqlite(new Database(sqlitePath));
+      const result = SessionRuntime.purgeUiDataDatabase(db, options);
+      try { compactSqliteDatabase(db, { vacuum: false }); } catch {}
+      return { sessionId: normalizedId, live: false, changes: Number(result?.changes || 0) || 0 };
+    } catch (error) {
+      return { sessionId: normalizedId, changes: 0, error: error?.message || String(error) };
+    } finally {
+      try { db?.close(); } catch {}
+      try { closeCachedReadonlyDatabase(sqlitePath); } catch {}
+    }
+  }
+
   shouldRestoreRuntime(summary) {
     if (!summary?.sessionId) return false;
     const authPath = path.join(this.sessionsRoot, summary.sessionId, 'auth', 'creds.json');

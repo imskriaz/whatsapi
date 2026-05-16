@@ -45,6 +45,19 @@ function isDashboardSuperAdminRole(role = state?.user?.role) {
   return normalizeDashboardRole(role) === 'super_admin';
 }
 
+function getUserFeatureFlags(user = state?.user) {
+  const source = user?.features && typeof user.features === 'object' ? user.features : {};
+  return {
+    ui: source.ui !== false,
+    api: source.api !== false,
+    automation: source.automation !== false,
+  };
+}
+
+function userFeatureEnabled(feature, user = state?.user) {
+  return getUserFeatureFlags(user)[String(feature || '').trim()] !== false;
+}
+
 function canCreateMagicLinks(user = state?.user) {
   if (!user || window.MAGIC_MODE || user?._magicLink) return false;
   if (user.canCreateMagicLinks !== undefined && user.canCreateMagicLinks !== null) return !!user.canCreateMagicLinks;

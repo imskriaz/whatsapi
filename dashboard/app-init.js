@@ -176,6 +176,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       isSuperAdmin: !!data.isSuperAdmin,
       canCreateMagicLinks: data.canCreateMagicLinks == null ? undefined : !!data.canCreateMagicLinks,
       canManageLinks: data.canManageLinks == null ? undefined : !!data.canManageLinks,
+      features: data.features || { ui: true, api: true, automation: true },
     };
   }
 
@@ -1009,7 +1010,14 @@ const btnNewGroup = document.getElementById('btnNewGroup');
       },
     ];
 
+    const features = typeof getUserFeatureFlags === 'function' ? getUserFeatureFlags(state.user) : { ui: true, api: true, automation: true };
     groups.forEach((group, idx) => {
+      const groupItems = group.items.filter((item) => {
+        if (item.label === 'API Explorer') return !!features.api;
+        if (item.label === 'Automation') return !!features.automation;
+        return true;
+      });
+      if (!groupItems.length) return;
       if (idx > 0) {
         const divider = document.createElement('div');
         divider.style.cssText = 'height:1px;background:var(--bg-3);';
@@ -1019,7 +1027,7 @@ const btnNewGroup = document.getElementById('btnNewGroup');
       title.textContent = group.title;
       title.style.cssText = 'padding:8px 14px 5px;font-size:10px;color:var(--text-2);text-transform:uppercase;letter-spacing:0.08em;';
       menu.appendChild(title);
-      group.items.forEach(({ icon, label, fn, danger }) => {
+      groupItems.forEach(({ icon, label, fn, danger }) => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.style.cssText = `display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;background:none;border:none;color:${danger ? '#ef4444' : 'var(--text-1)'};font-size:13px;cursor:pointer;text-align:left;`;

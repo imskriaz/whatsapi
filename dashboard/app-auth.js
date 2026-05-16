@@ -233,6 +233,7 @@ function initAuth() {
         isSuperAdmin: !!data.data.isSuperAdmin,
         canCreateMagicLinks: data.data.canCreateMagicLinks == null ? undefined : !!data.data.canCreateMagicLinks,
         canManageLinks: data.data.canManageLinks == null ? undefined : !!data.data.canManageLinks,
+        features: data.data.features || { ui: true, api: true, automation: true },
       };
       _persistAuthUser(state.user, { persistent: !state.user?._magicLink });
       // Show onboarding agreement for new registrations
@@ -424,6 +425,29 @@ function onLoggedIn() {
     // Show session label in sidebar
     const sidebarUserEl = document.getElementById('sidebarUser');
     if (sidebarUserEl) sidebarUserEl.textContent = window.MAGIC_LABEL || window.MAGIC_SESSION_ID;
+  }
+
+  const featureFlags = typeof getUserFeatureFlags === 'function'
+    ? getUserFeatureFlags(state.user)
+    : { ui: true, api: true, automation: true };
+  if (btnFlowBuilder && !featureFlags.automation) btnFlowBuilder.style.display = 'none';
+
+  if (!window.MAGIC_MODE && !featureFlags.ui) {
+    if (!featureFlags.api) {
+      mainLayout.classList.remove('d-none');
+      mainLayout.innerHTML = '<div style="height:100%;display:flex;align-items:center;justify-content:center;color:var(--text-2);font-size:13px;">No dashboard features are enabled for this account.</div>';
+    } else if (typeof renderApiOnlyWorkspace === 'function') {
+      mainLayout.classList.remove('d-none');
+      renderApiOnlyWorkspace();
+    }
+    if (!window.MAGIC_MODE) loadUserPrefs();
+    if (!window.MAGIC_MODE && state.user?.loginToken) _startLoginHeartbeat();
+    if (typeof window._setAppLoadingVisible === 'function') {
+      window._setAppLoadingVisible(false);
+    }
+    return;
+  } else if (typeof clearApiOnlyWorkspace === 'function') {
+    clearApiOnlyWorkspace();
   }
 
   if (!window.MAGIC_MODE) initSocket();
@@ -635,6 +659,7 @@ function openUserSettingsOverlay(options = {}) {
   const tabs = document.createElement('div');
   tabs.style.cssText = 'display:flex;border-bottom:1px solid var(--bg-3);flex-shrink:0;';
   const _isMagicLinkRole = typeof isSessionMagicLinkLogin === 'function' ? isSessionMagicLinkLogin() : !!window.MAGIC_MODE;
+  const _features = typeof getUserFeatureFlags === 'function' ? getUserFeatureFlags(state.user) : { api: true };
   const tabDefs = [
     ...(_isMagicLinkRole ? [] : [
       { id: 'profile', label: 'Profile' },
@@ -642,11 +667,12 @@ function openUserSettingsOverlay(options = {}) {
       { id: 'privacy', label: 'Privacy' },
       { id: 'logins', label: 'Logins' },
         ...((isMagicLinkLogin() || !(typeof canManageMagicLinks === 'function' ? canManageMagicLinks() : true)) ? [] : [{ id: 'links', label: 'Links' }]),
-      { id: 'apikey', label: 'Keys' },
+      ...(_features.api ? [{ id: 'apikey', label: 'Keys' }] : []),
       { id: 'security', label: '2FA' },
     ]),
   ];
-  let activeTab = 'profile';
+  const requestedTab = typeof options === 'string' ? options : options.tab;
+  let activeTab = tabDefs.some((tab) => tab.id === requestedTab) ? requestedTab : 'profile';
   const tabEls = {};
   tabDefs.forEach(t => {
     const btn = document.createElement('button');

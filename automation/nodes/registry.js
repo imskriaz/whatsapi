@@ -5,7 +5,7 @@
   'text','chatId','sender','senderDirectJid','phone','messageId','isGroup','fromMe','mediaType','type','caption','recipientJids','mentionedJids','mentionedJid','mentionCount','isOwnerMention','upsertType','requestId','updateType',
   'participant','participants','action','method','status','presence','presenceState','lastSeen','starred','pollUpdates','eventResponses',
   'group','groupSettings','groupParticipantCount','groupProfilePicture',
-  'community','communitySettings','communitySubject','communityDescription','communityLinkedGroupCount','communityProfilePicture',
+  'community','communityId','communityJid','communitySettings','communitySubject','communityDescription','communityLinkedGroupCount','communityProfilePicture',
   'contactId','name','newJid','newPhone','oldJids','oldPhones','callId','labelId','associationType',
   'pendingContext','pendingContexts','pendingData','pendingType','pendingRoute','pendingMissing','pendingText','contextKey','contextTtlMinutes',
   'lid','pn','syncType','lastDisconnectReason','role','update','subject','description','setting','settingValue','inviteCode','groupSubject','groupDescription',

@@ -8,6 +8,7 @@ const { getDbOrFail, jsonError } = require('../core/http');
 const { normalizeSystemRole } = require('../core/access');
 const { isSuperAdmin } = require('../core/route-utils');
 const { getMasterApiKey } = require('../core/security-config');
+const { normalizeUserFeatures } = require('../core/user-features');
 const {
   createLoginSession,
   formatDashboardAuthUser,
@@ -47,7 +48,7 @@ function getActiveUserRow(db, userId, columns) {
 
 function getCurrentDashboardAuthUser(db, req) {
   if (!db || !req?.authUser?.id) return null;
-  const row = getActiveUserRow(db, req.authUser.id, 'id, username, name, email, phone, avatar, role');
+  const row = getActiveUserRow(db, req.authUser.id, 'id, username, name, email, phone, avatar, role, feature_ui_enabled, feature_api_enabled, feature_automation_enabled');
   if (!row) return null;
   return formatDashboardAuthUser({
     ...row,
@@ -253,11 +254,11 @@ accountRouter.post('/login', (req, res) => {
 
   try {
     let row = db.prepare(
-      'SELECT id, username, password, role, active, api_key, name, email, phone, avatar FROM users WHERE username = ?'
+      'SELECT id, username, password, role, active, api_key, name, email, phone, avatar, feature_ui_enabled, feature_api_enabled, feature_automation_enabled FROM users WHERE username = ?'
     ).get(loginInput);
     if (!row) {
       row = db.prepare(
-        'SELECT id, username, password, role, active, api_key, name, email, phone, avatar FROM users WHERE email = ? OR phone = ?'
+        'SELECT id, username, password, role, active, api_key, name, email, phone, avatar, feature_ui_enabled, feature_api_enabled, feature_automation_enabled FROM users WHERE email = ? OR phone = ?'
       ).get(loginEmail, loginPhone || loginInput);
     }
 
@@ -509,8 +510,9 @@ accountRouter.post('/api-key/reset', Auth.api, (req, res) => {
   const db = getDbOrFail(res);
   if (!db) return;
 
-  const row = getActiveUserRow(db, req.authUser.id, 'id, username');
+  const row = getActiveUserRow(db, req.authUser.id, 'id, username, feature_api_enabled');
   if (!row) return jsonError(res, 403, 'Invalid user');
+  if (!normalizeUserFeatures(row).api) return jsonError(res, 403, 'API access is disabled for this user');
 
   const newKey = generateApiKey();
   try {
@@ -526,8 +528,9 @@ accountRouter.get('/api-key', Auth.api, (req, res) => {
   const db = getDbOrFail(res);
   if (!db) return;
 
-  const row = getActiveUserRow(db, req.authUser.id, 'api_key');
+  const row = getActiveUserRow(db, req.authUser.id, 'api_key, feature_api_enabled');
   if (!row) return jsonError(res, 403, 'Invalid user');
+  if (!normalizeUserFeatures(row).api) return jsonError(res, 403, 'API access is disabled for this user');
 
   res.json({ success: true, data: { apiKey: row.api_key || null } });
 });

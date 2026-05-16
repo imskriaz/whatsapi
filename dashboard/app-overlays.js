@@ -1030,7 +1030,7 @@ async function loadUsersIntoBody(bodyEl) {
 
   const table = document.createElement('table');
   table.className = 'user-table';
-  table.innerHTML = '<thead><tr><th>ID</th><th>User</th><th>Role</th><th>Plan</th><th>Active</th><th>Last login</th><th></th></tr></thead>';
+  table.innerHTML = '<thead><tr><th>ID</th><th>User</th><th>Role</th><th>Plan</th><th>Features</th><th>Active</th><th>Last login</th><th></th></tr></thead>';
   const tbody = document.createElement('tbody');
 
   users.forEach((u) => {
@@ -1040,10 +1040,16 @@ async function loadUsersIntoBody(bodyEl) {
       u.role === 'admin' ? 'badge-role badge-role-admin' : 'badge-role badge-role-user';
     const lastLogin = u.last_login_at ? new Date(u.last_login_at).toLocaleDateString() : '-';
     const planBadge = u.plan === 'enterprise' ? '#f59e0b' : u.plan === 'pro' ? '#6366f1' : '#8696a0';
+    const features = typeof getUserFeatureFlags === 'function' ? getUserFeatureFlags(u) : (u.features || { ui: true, api: true, automation: true });
+    const featureText = ['ui', 'api', 'automation']
+      .filter((key) => features[key] !== false)
+      .map((key) => key.toUpperCase())
+      .join(' / ') || 'None';
     tr.innerHTML =
       `<td>${escapeHtml(String(u.id))}</td><td>${escapeHtml(_userPrimaryLabel(u))}</td>` +
       `<td><span class="${escapeHtml(badgeClass)}">${escapeHtml(u.role)}</span></td>` +
       `<td><span style="font-size:11px;color:${planBadge};font-weight:600;">${escapeHtml(u.plan || 'free')}</span></td>` +
+      `<td><span style="font-size:11px;color:var(--text-2);">${escapeHtml(featureText)}</span></td>` +
       `<td>${u.active ? 'Yes' : 'No'}</td>` +
       `<td style="font-size:11px;color:var(--text-2);">${escapeHtml(lastLogin)}</td>`;
 
@@ -1145,6 +1151,32 @@ function getApiEndpointCategory(group) {
   };
 }
 
+function normalizeApiExplorerPath(path) {
+  const cleanPath = String(path || '').split('?')[0].trim() || '/';
+  const withoutApiPrefix = cleanPath.replace(/^\/api(?=\/|$)/i, '') || '/';
+  return withoutApiPrefix.startsWith('/') ? withoutApiPrefix : `/${withoutApiPrefix}`;
+}
+
+function apiExplorerEndpointAllowedForFeatures(method, path, features = {}) {
+  if (features.api === false) return false;
+  if (features.automation === false && /^\/automation(?:\/|$)/i.test(normalizeApiExplorerPath(path))) return false;
+  if (features.ui !== false) return true;
+
+  const verb = String(method || 'GET').trim().toUpperCase();
+  const normalizedPath = normalizeApiExplorerPath(path);
+  if (/^\/sessions(?:\/|$)/i.test(normalizedPath)) return true;
+  if (verb === 'POST' && /^\/send$/i.test(normalizedPath)) return true;
+  if (verb === 'POST' && /^\/status\/send$/i.test(normalizedPath)) return true;
+  if (verb === 'POST' && /^\/bulk\/send$/i.test(normalizedPath)) return true;
+  if (verb === 'GET' && /^\/chats\/bulk-status\/[^/]+$/i.test(normalizedPath)) return true;
+  if (verb === 'POST' && /^\/chats\/bulk-jobs$/i.test(normalizedPath)) return true;
+  if (verb === 'POST' && /^\/messages\/schedule$/i.test(normalizedPath)) return true;
+  if (verb === 'GET' && /^\/messages\/scheduled$/i.test(normalizedPath)) return true;
+  if (['DELETE', 'PATCH', 'PUT'].includes(verb) && /^\/messages\/scheduled\/[^/]+$/i.test(normalizedPath)) return true;
+  if (verb === 'POST' && /^\/messages\/scheduled\/[^/]+\/send-now$/i.test(normalizedPath)) return true;
+  return false;
+}
+
 async function getApiExplorerEndpoints() {
   const res = await fetch('/api-docs.json', { cache: 'no-store' });
   if (!res.ok) throw new Error(`API docs failed with ${res.status}`);
@@ -1161,6 +1193,11 @@ async function getApiExplorerEndpoints() {
       if (!methods.has(methodLower) || !operation) return;
       const method = methodLower.toUpperCase();
       const group = operation['x-group'] || operation.tags?.[0] || 'Other';
+      const features = typeof getUserFeatureFlags === 'function'
+        ? getUserFeatureFlags(state.user)
+        : { ui: true, api: true, automation: true };
+      if (features.automation === false && group === 'Automation') return;
+      if (!apiExplorerEndpointAllowedForFeatures(method, path, features)) return;
       const category = categoryByGroup.get(group) || categories.find((cat) => cat.id === operation['x-category']) || getApiEndpointCategory(group);
       const bodyExample = operation.requestBody?.content?.['application/json']?.example;
       endpoints.push({
@@ -1769,9 +1806,59 @@ async function buildApiExplorer(bodyEl, prefill = null) {
   bodyEl.appendChild(snippetCopyBtn);
 }
 
+function renderApiOnlyWorkspace() {
+  const mainLayout = document.getElementById('mainLayout');
+  if (!mainLayout) return;
+  const waLayout = mainLayout.querySelector('.wa-layout');
+  const mobileDock = document.getElementById('mobileBottomDock');
+  if (waLayout) waLayout.style.display = 'none';
+  if (mobileDock) mobileDock.style.display = 'none';
+
+  let shell = document.getElementById('apiOnlyWorkspace');
+  if (!shell) {
+    shell = document.createElement('div');
+    shell.id = 'apiOnlyWorkspace';
+    shell.style.cssText = 'height:100%;display:flex;flex-direction:column;background:var(--bg-0);color:var(--text-1);min-height:0;';
+    mainLayout.appendChild(shell);
+  }
+  shell.style.display = 'flex';
+  shell.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--bg-3);background:var(--bg-1);">
+      <div style="min-width:0;">
+        <div style="font-size:16px;font-weight:700;color:var(--text-1);">API Workspace</div>
+        <div style="font-size:12px;color:var(--text-2);margin-top:2px;">WhatsApp chat UI is disabled for this user. API access remains available.</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-shrink:0;">
+        <button type="button" id="apiOnlyAccountBtn" style="background:var(--bg-3);border:1px solid var(--bg-4);color:var(--text-1);border-radius:7px;padding:7px 11px;font-size:12px;cursor:pointer;"><i class="bi bi-person-circle"></i> Account</button>
+        <button type="button" id="apiOnlyLogoutBtn" style="background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.28);color:#ef4444;border-radius:7px;padding:7px 11px;font-size:12px;cursor:pointer;"><i class="bi bi-box-arrow-right"></i> Logout</button>
+      </div>
+    </div>
+    <div id="apiOnlyExplorerBody" style="flex:1;min-height:0;overflow:auto;padding:14px;"></div>
+  `;
+  const body = shell.querySelector('#apiOnlyExplorerBody');
+  buildApiExplorer(body).catch((error) => {
+    body.innerHTML = `<div style="color:#ef4444;font-size:13px;">${escapeHtml(error?.message || 'Failed to load API explorer')}</div>`;
+  });
+  shell.querySelector('#apiOnlyAccountBtn').onclick = () => openUserSettingsOverlay?.('apikey');
+  shell.querySelector('#apiOnlyLogoutBtn').onclick = () => logout();
+}
+
+function clearApiOnlyWorkspace() {
+  const shell = document.getElementById('apiOnlyWorkspace');
+  if (shell) shell.style.display = 'none';
+  const waLayout = document.querySelector('#mainLayout .wa-layout');
+  const mobileDock = document.getElementById('mobileBottomDock');
+  if (waLayout) waLayout.style.display = '';
+  if (mobileDock) mobileDock.style.display = '';
+}
+
 
 
 function openApiExplorerOverlay(prefill) {
+  if (typeof userFeatureEnabled === 'function' && !userFeatureEnabled('api')) {
+    showToast('API access is disabled for this user');
+    return;
+  }
   const existing = document.getElementById('apiExplorerOverlay');
   if (existing) { existing.remove(); return; }
   const { overlay, card, body } = _mkOverlay({
@@ -3845,7 +3932,8 @@ function openToolsGroupOverlay(options = {}) {
     },
   ];
 
-  const visibleTabs = tabs.filter(tab => tab.id !== 'automation');
+  const features = typeof getUserFeatureFlags === 'function' ? getUserFeatureFlags(state.user) : { api: true, automation: true };
+  const visibleTabs = tabs.filter(tab => tab.id !== 'automation' && (features.api || tab.id !== 'api'));
   const result = _makeRailPanel('toolsGroupOverlay', 'Tools', visibleTabs, 960);
   if (!result) return;
   const origRemove = result.wrap.remove.bind(result.wrap);
@@ -4612,6 +4700,10 @@ async function openScheduledOverlay() {
 
 // Automation now lives on the dedicated /automation page.
 function openAutomationOverlay(options = {}) {
+  if (typeof userFeatureEnabled === 'function' && !userFeatureEnabled('automation')) {
+    showToast('Automation access is disabled for this user');
+    return;
+  }
   const params = new URLSearchParams();
   const sessionId = state?.activeSessionId || new URLSearchParams(window.location.search).get('session') || '';
   if (sessionId) params.set('session', sessionId);
@@ -5050,6 +5142,47 @@ async function _adminViewUserDetail(userId) {
     const roleSave = document.createElement('button'); roleSave.type='button'; roleSave.style.cssText='background:#00a884;border:none;color:#fff;border-radius:4px;padding:3px 10px;font-size:11px;cursor:pointer;'; roleSave.textContent='Save';
     roleSave.onclick = async () => { const r=await apiFetch(`/api/users/${u.id}/role`,{method:'PUT',body:JSON.stringify({role:roleSel.value})}); const rd=await r.json(); showToast(rd.success?'Role updated':(rd.message||'Failed')); };
     roleRow.appendChild(roleLbl); roleRow.appendChild(roleSel); roleRow.appendChild(roleSave); s.appendChild(roleRow);
+    const features = typeof getUserFeatureFlags === 'function' ? getUserFeatureFlags(u) : (u.features || { ui: true, api: true, automation: true });
+    const featureRows = [
+      { key: 'ui', label: 'WhatsApp UI', help: 'Chat list, contacts, message history, and retained WhatsApp read models.' },
+      { key: 'api', label: 'API Access', help: 'External API-key access and API Explorer.' },
+      { key: 'automation', label: 'Automation', help: 'Flow builder, automation routes, autoresponders, and moderation tools.' },
+    ];
+    featureRows.forEach(({ key, label, help }) => {
+      const row = document.createElement('label');
+      row.style.cssText = 'display:flex;align-items:flex-start;gap:10px;margin:10px 0;font-size:12px;cursor:pointer;';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.checked = features[key] !== false;
+      input.style.cssText = 'margin-top:3px;accent-color:#00a884;';
+      const text = document.createElement('span');
+      text.innerHTML = `<span style="display:block;color:var(--text-1);font-weight:600;">${escapeHtml(label)}</span><span style="display:block;color:var(--text-2);margin-top:2px;line-height:1.4;">${escapeHtml(help)}</span>`;
+      row.appendChild(input);
+      row.appendChild(text);
+      s.appendChild(row);
+      input.onchange = async () => {
+        const next = {
+          ui: featureRows[0]._input?.checked ?? features.ui,
+          api: featureRows[1]._input?.checked ?? features.api,
+          automation: featureRows[2]._input?.checked ?? features.automation,
+        };
+        if (!next.ui && !next.api) {
+          input.checked = true;
+          showToast('At least UI or API must stay enabled');
+          return;
+        }
+        const r = await apiFetch(`/api/users/${u.id}/features`, { method: 'PUT', body: JSON.stringify(next) });
+        const rd = await r.json();
+        if (!rd.success) {
+          input.checked = !input.checked;
+          showToast(rd.message || 'Failed');
+          return;
+        }
+        u.features = rd.data?.features || next;
+        showToast('Feature access updated');
+      };
+      featureRows.find((item) => item.key === key)._input = input;
+    });
     el.appendChild(s);
     // Danger zone
     const dz = _adminDetailSection('Danger Zone');

@@ -1,5 +1,33 @@
 # WhatsApi Rewrite Log
 
+## 2026-05-16 - User feature access toggles
+
+- added admin-managed user feature flags for WhatsApp UI, API access, and Automation access, with validation that at least UI or API remains enabled
+- API and Automation remain independent feature toggles; disabling API does not automatically disable Automation
+- API-disabled users can no longer authenticate with their API key or reveal/reset API keys from their own settings, while dashboard token calls continue to support the UI
+- automation-disabled users are blocked from automation, autoresponder, moderation, and gatekeeper API surfaces and the flow builder entry point is hidden
+- UI-disabled users skip the WhatsApp dashboard and land in an API-only workspace; their session runtime no longer retains inbound WhatsApp raw/projection data while preserving outgoing sent-message projection
+- disabling UI now also purges existing per-session WhatsApp UI projections and scoped local contact rows for the user, while keeping scheduled messages and outgoing sent-message records
+- UI-disabled users are blocked from WhatsApp dashboard/read-data routes such as chats, contacts, groups, and messages, while session management and send/bulk/status send routes stay available for API-only operation
+- the API Explorer now filters its catalog for UI-disabled users so API-only users see the allowed session, send, bulk/status send, and scheduled-message endpoints instead of blocked dashboard/read-data endpoints
+- validation:
+  - `node --check api/index.js`
+  - `node --check api/core/user-features.js`
+  - `node --check api/core/schema.js`
+  - `node --check api/core/support.js`
+  - `node --check api/auth/auth.js`
+  - `node --check api/auth/account.js`
+  - `node --check api/auth/users.js`
+  - `node --check automation/routes.js`
+  - `node --check api/whatsapp/manager.js`
+  - `node --check api/whatsapp/runtime.js`
+  - `node --check dashboard/app-auth.js`
+  - `node --check dashboard/app-core.js`
+  - `node --check dashboard/app-init.js`
+  - `node --check dashboard/app-overlays.js`
+  - runtime UI purge smoke confirmed incoming projections/raw events are deleted while outgoing sent-message projection remains
+  - `npm test`
+
 ## 2026-05-07 - Swagger Authorize API key auth
 
 - added Swagger/OpenAPI API key authorization for the `x-api-key` header accepted by `Auth.api`
@@ -14760,3 +14788,15 @@ Result:
 - validation:
   - `node --check dashboard/app-messages.js`
   - `node --check dashboard/app-sidebar.js`
+
+## 2026-05-05 - Community id in group automation context
+
+- exposed `communityId` and `communityJid` as top-level automation outputs whenever a group belongs to a projected community
+- Community-category `groups.upsert` / `groups.update` events for linked groups now use the parent community id as `chatId`, while preserving the original group as `groupId` and `sourceChatId`
+- updated automation field lists and node output metadata so flows can pick `communityId`, `communityJid`, `groupId`, and `sourceChatId`
+- validation:
+  - `node --check api/whatsapp/runtime.js`
+  - `node --check automation/app-automation.js`
+  - `node --check automation/routes.js`
+  - `node --check test/automation.test.js`
+  - `npm test`

@@ -64,6 +64,7 @@ const {
   timestampSeconds,
 } = require('./runtime-util');
 const { isSendRateLimitDisabled } = require('../core/support');
+const { normalizeUserFeatures } = require('../core/user-features');
 const wsManager = require('./socket');
 const silentLogger = pino({ level: 'silent' });
 const PROCESS_RUNTIME_MAINTENANCE_SESSIONS = new Set();
@@ -2700,6 +2701,7 @@ class SessionRuntime {
     this.automationPresenceHoldStops = new Map();
     this.lastSendAt = 0;
     this.lastSendChatId = null;
+    this.userFeatureCache = { loadedAt: 0, features: null };
 
     fs.mkdirSync(this.authDir, { recursive: true });
     this.db = configureSqlite(new Database(this.dbPath));
@@ -2711,6 +2713,7 @@ class SessionRuntime {
 
   runStartupMaintenance() {
     if (PROCESS_RUNTIME_MAINTENANCE_SESSIONS.has(this.sessionId)) return;
+    if (!this.isUiRetentionEnabled()) return;
     PROCESS_RUNTIME_MAINTENANCE_SESSIONS.add(this.sessionId);
     this.replayProjectionBackfill();
     this.repairHistoryProjectionGaps();
@@ -2728,6 +2731,54 @@ class SessionRuntime {
     this.repairNonSavedProjectedContactNames();
     this.repairLidOnlyProjectedContactNames();
     this.repairLidDigitsProjectedAsPhoneContacts();
+  }
+
+  currentUserFeatures() {
+    const now = Date.now();
+    if (this.userFeatureCache?.features && (now - Number(this.userFeatureCache.loadedAt || 0)) < 10000) {
+      return this.userFeatureCache.features;
+    }
+    let features = normalizeUserFeatures(this.user || {});
+    const db = globalDb.getDb();
+    const userId = this.user?.id ?? this.userId ?? null;
+    const apiKey = this.user?.apiKey || this.apiKey || '';
+    if (db && (userId != null || apiKey)) {
+      try {
+        const row = userId != null
+          ? db.prepare('SELECT feature_ui_enabled, feature_api_enabled, feature_automation_enabled FROM users WHERE id = ?').get(userId)
+          : db.prepare('SELECT feature_ui_enabled, feature_api_enabled, feature_automation_enabled FROM users WHERE api_key = ?').get(apiKey);
+        if (row) features = normalizeUserFeatures(row);
+      } catch {}
+    }
+    this.userFeatureCache = { loadedAt: now, features };
+    return features;
+  }
+
+  isUiRetentionEnabled() {
+    return !!this.currentUserFeatures().ui;
+  }
+
+  isOutgoingOnlyMessagePayload(payload = {}) {
+    const messages = Array.isArray(payload?.messages) ? payload.messages : [];
+    return messages.length > 0 && messages.every((message) => !!message?.key?.fromMe);
+  }
+
+  shouldRetainRawEvent(eventType, payload = {}) {
+    if (this.isUiRetentionEnabled()) return true;
+    const type = String(eventType || '').trim();
+    if (type === 'messages.upsert') return this.isOutgoingOnlyMessagePayload(payload);
+    if (type === 'messages.update') return true;
+    if (type === 'connection.update' || type === 'creds.update' || type === 'session.account_changed') return true;
+    if (type.startsWith('connection.') || type.endsWith('.error')) return true;
+    return false;
+  }
+
+  shouldProjectRawEvent(eventType, payload = {}) {
+    if (this.isUiRetentionEnabled()) return true;
+    const type = String(eventType || '').trim();
+    return type === 'messages.upsert'
+      ? this.isOutgoingOnlyMessagePayload(payload)
+      : type === 'messages.update';
   }
 
   shouldProcessContactNumberChange(numberChange) {
@@ -4358,6 +4409,7 @@ class SessionRuntime {
   }
 
   appendRawEvent(eventType, payload) {
+    if (!this.shouldRetainRawEvent(eventType, payload)) return null;
     try {
       const info = this.db
         .prepare('INSERT INTO ingest_events (event_type, payload, created_at) VALUES (?, ?, ?)')
@@ -4423,6 +4475,103 @@ class SessionRuntime {
   compactSessionDatabase({ vacuum = false } = {}) {
     this.closeProjectionReadCache();
     return compactSqliteDatabase(this.db, { vacuum });
+  }
+
+  static purgeUiDataDatabase(db, { preserveOutgoingMessages = true } = {}) {
+    if (!db) return { changes: 0 };
+    let changes = 0;
+    const run = (sql, ...params) => {
+      try {
+        const result = db.prepare(sql).run(...params);
+        changes += Number(result?.changes || 0) || 0;
+      } catch {}
+    };
+
+    const projectionTables = [
+      'proj_contact_unified',
+      'proj_group',
+      'proj_group_participant',
+      'proj_community',
+      'proj_community_link',
+      'proj_newsletters',
+      'proj_newsletter_participant',
+      'proj_labels',
+      'proj_chat_label_assoc',
+      'proj_message_label_assoc',
+      'proj_poll_vote',
+      'proj_event_response',
+      'proj_calls',
+      'proj_status',
+      'proj_checkpoint',
+    ];
+
+    run('DELETE FROM ingest_events');
+    for (const table of projectionTables) {
+      run(`DELETE FROM ${table}`);
+    }
+
+    if (preserveOutgoingMessages) {
+      run('DELETE FROM proj_messages WHERE COALESCE(from_me, 0) = 0');
+      run(`
+        DELETE FROM proj_message_media
+        WHERE message_id NOT IN (SELECT message_id FROM proj_messages)
+      `);
+      run(`
+        DELETE FROM proj_message_info
+        WHERE message_id NOT IN (SELECT message_id FROM proj_messages)
+      `);
+      run(`
+        DELETE FROM proj_chats
+        WHERE chat_id NOT IN (SELECT DISTINCT chat_id FROM proj_messages WHERE COALESCE(from_me, 0) = 1)
+      `);
+      run(`
+        UPDATE proj_chats
+        SET
+          chat_kind = NULL,
+          canonical_jid = NULL,
+          display_name = NULL,
+          phone = NULL,
+          archived = 0,
+          pinned = 0,
+          muted = NULL,
+          conversation_ts = NULL,
+          last_message_id = (
+            SELECT message_id
+            FROM proj_messages
+            WHERE proj_messages.chat_id = proj_chats.chat_id
+            ORDER BY timestamp DESC, message_id DESC
+            LIMIT 1
+          ),
+          last_message_ts = (
+            SELECT timestamp
+            FROM proj_messages
+            WHERE proj_messages.chat_id = proj_chats.chat_id
+            ORDER BY timestamp DESC, message_id DESC
+            LIMIT 1
+          ),
+          last_message_preview = NULL,
+          unread_count = 0,
+          profile_picture = NULL
+      `);
+    } else {
+      run('DELETE FROM proj_message_media');
+      run('DELETE FROM proj_message_info');
+      run('DELETE FROM proj_messages');
+      run('DELETE FROM proj_chats');
+    }
+
+    return { changes };
+  }
+
+  purgeUiData(options = {}) {
+    this.closeProjectionReadCache();
+    const result = SessionRuntime.purgeUiDataDatabase(this.db, options);
+    this.rawEventAppendCount = 0;
+    this.userFeatureCache = { loadedAt: 0, features: null };
+    try {
+      compactSqliteDatabase(this.db, { vacuum: false });
+    } catch {}
+    return result;
   }
 
   purgeSessionRelatedLogs() {
@@ -5514,6 +5663,8 @@ class SessionRuntime {
       };
       return {
         community,
+        communityId: community.id,
+        communityJid: community.id,
         communitySettings: settings,
         communitySubject: community.subject,
         communityDescription: community.description,
@@ -6485,6 +6636,7 @@ class SessionRuntime {
 
   projectRawEvent(rawEventName, payload, eventId, options = {}) {
     if (!eventId) return;
+    if (!this.shouldProjectRawEvent(rawEventName, payload)) return;
     const updatedAt = Date.now();
     try {
       if (rawEventName === 'contacts.upsert' || rawEventName === 'contacts.update') {
@@ -6998,6 +7150,7 @@ class SessionRuntime {
     }
     if (Object.prototype.hasOwnProperty.call(options, 'user')) {
       this.user = options.user || null;
+      this.userFeatureCache = { loadedAt: 0, features: null };
     }
 
     this.persistSummary();
@@ -10853,9 +11006,25 @@ class SessionRuntime {
           const communityContext = this.getAutomationCommunityContext(groupJid);
           add('trigger_community_upsert', {
             chatId: groupJid,
+            communityId: groupJid,
+            communityJid: groupJid,
             subject: trimAutomationText(group?.subject) || communityContext.communitySubject || '',
             participants: Array.isArray(group?.participants) ? group.participants : [],
             ...communityContext,
+            rawCommunity: group,
+          });
+        } else if (groupContext.communityId) {
+          add('trigger_community_upsert', {
+            chatId: groupContext.communityId,
+            communityId: groupContext.communityId,
+            communityJid: groupContext.communityJid || groupContext.communityId,
+            groupId: groupJid,
+            sourceChatId: groupJid,
+            subject: groupContext.communitySubject || '',
+            groupSubject: trimAutomationText(group?.subject) || groupContext.groupSubject || '',
+            participants: Array.isArray(group?.participants) ? group.participants : [],
+            ...groupContext,
+            rawGroup: group,
             rawCommunity: group,
           });
         }
@@ -10909,9 +11078,25 @@ class SessionRuntime {
           const communityContext = this.getAutomationCommunityContext(groupJid);
           add('trigger_community_update', {
             chatId: groupJid,
+            communityId: groupJid,
+            communityJid: groupJid,
             subject: trimAutomationText(group?.subject) || communityContext.communitySubject || '',
             participants: Array.isArray(group?.participants) ? group.participants : [],
             ...communityContext,
+            rawCommunity: group,
+          });
+        } else if (groupContext.communityId) {
+          add('trigger_community_update', {
+            chatId: groupContext.communityId,
+            communityId: groupContext.communityId,
+            communityJid: groupContext.communityJid || groupContext.communityId,
+            groupId: groupJid,
+            sourceChatId: groupJid,
+            subject: groupContext.communitySubject || '',
+            groupSubject: trimAutomationText(group?.subject) || groupContext.groupSubject || '',
+            participants: Array.isArray(group?.participants) ? group.participants : [],
+            ...groupContext,
+            rawGroup: group,
             rawCommunity: group,
           });
         }

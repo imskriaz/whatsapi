@@ -26,6 +26,11 @@ const {
   deleteAutomationFlowRelatedData,
   deleteAutomationFlowsBySession,
 } = require('../api/core/automation-cleanup');
+const {
+  isWhatsappRouteAllowedWhenUiDisabled,
+  normalizeFeaturePatch,
+  validateUserFeatures,
+} = require('../api/core/user-features');
 
 async function runTest(name, fn) {
   try {
@@ -84,6 +89,35 @@ async function withPendingContextDb(fn) {
   }
 }
 
+function createUiPurgeFixtureDb() {
+  const db = new Database(':memory:');
+  for (const sql of [
+    'CREATE TABLE ingest_events (id INTEGER PRIMARY KEY AUTOINCREMENT, event_type TEXT, payload TEXT, created_at INTEGER)',
+    'CREATE TABLE proj_contact_unified (contact_uid TEXT PRIMARY KEY)',
+    'CREATE TABLE proj_group (group_jid TEXT PRIMARY KEY)',
+    'CREATE TABLE proj_group_participant (group_jid TEXT, participant_jid TEXT)',
+    'CREATE TABLE proj_community (community_jid TEXT PRIMARY KEY)',
+    'CREATE TABLE proj_community_link (community_jid TEXT, group_jid TEXT)',
+    'CREATE TABLE proj_newsletters (newsletter_jid TEXT PRIMARY KEY)',
+    'CREATE TABLE proj_newsletter_participant (newsletter_jid TEXT, participant_jid TEXT)',
+    'CREATE TABLE proj_labels (label_id TEXT PRIMARY KEY)',
+    'CREATE TABLE proj_chat_label_assoc (label_id TEXT, chat_id TEXT)',
+    'CREATE TABLE proj_message_label_assoc (label_id TEXT, chat_id TEXT, message_id TEXT)',
+    'CREATE TABLE proj_poll_vote (message_id TEXT, voter_jid TEXT, option_value TEXT)',
+    'CREATE TABLE proj_event_response (message_id TEXT, participant_jid TEXT)',
+    'CREATE TABLE proj_calls (call_id TEXT PRIMARY KEY)',
+    'CREATE TABLE proj_status (status_message_id TEXT PRIMARY KEY)',
+    'CREATE TABLE proj_checkpoint (projector_name TEXT PRIMARY KEY, last_ingest_event_id INTEGER)',
+    'CREATE TABLE proj_chats (chat_id TEXT PRIMARY KEY, chat_kind TEXT, canonical_jid TEXT, display_name TEXT, phone TEXT, archived INTEGER DEFAULT 0, pinned INTEGER DEFAULT 0, muted INTEGER, conversation_ts INTEGER, last_message_id TEXT, last_message_ts INTEGER, last_message_preview TEXT, unread_count INTEGER DEFAULT 0, profile_picture TEXT)',
+    'CREATE TABLE proj_messages (message_id TEXT PRIMARY KEY, chat_id TEXT, timestamp INTEGER, from_me INTEGER, payload TEXT)',
+    'CREATE TABLE proj_message_media (message_id TEXT PRIMARY KEY, media_kind TEXT)',
+    'CREATE TABLE proj_message_info (chat_id TEXT, message_id TEXT, updated_at INTEGER, PRIMARY KEY (chat_id, message_id))',
+  ]) {
+    db.exec(sql);
+  }
+  return db;
+}
+
 (async () => {
   await runTest('system roles only accept canonical super_admin', async () => {
     assert.strictEqual(Access.normalizeSystemRole('super_admin'), 'super_admin');
@@ -93,6 +127,52 @@ async function withPendingContextDb(fn) {
     assert.strictEqual(Access.isSuperAdminUser({ role: 'super_admin' }), true);
     assert.strictEqual(Access.isSuperAdminUser({ role: 'super-admin' }), false);
     assert.strictEqual(Access.isAdminUser({ role: 'super admin' }), false);
+  });
+
+  await runTest('user feature flags guard UI-disabled WhatsApp data routes', async () => {
+    const current = { feature_ui_enabled: 1, feature_api_enabled: 1, feature_automation_enabled: 0 };
+    assert.deepStrictEqual(normalizeFeaturePatch({ ui: false }, current), {
+      ui: false,
+      api: true,
+      automation: false,
+    });
+    assert.strictEqual(validateUserFeatures({ ui: false, api: false }).ok, false);
+    assert.deepStrictEqual(normalizeFeaturePatch({ api: false, automation: true }, { ui: true, api: true, automation: false }), {
+      ui: true,
+      api: false,
+      automation: true,
+    });
+    assert.strictEqual(validateUserFeatures({ ui: true, api: false, automation: true }).ok, true);
+    assert.strictEqual(isWhatsappRouteAllowedWhenUiDisabled('POST', '/api/send'), true);
+    assert.strictEqual(isWhatsappRouteAllowedWhenUiDisabled('GET', '/api/sessions'), true);
+    assert.strictEqual(isWhatsappRouteAllowedWhenUiDisabled('POST', '/api/chats/messages'), false);
+    assert.strictEqual(isWhatsappRouteAllowedWhenUiDisabled('GET', '/api/groups'), false);
+  });
+
+  await runTest('UI-disabled purge keeps outgoing sent-message projection only', async () => {
+    const db = createUiPurgeFixtureDb();
+    try {
+      db.prepare('INSERT INTO ingest_events (event_type, payload, created_at) VALUES (?, ?, ?)').run('messages.upsert', '{}', 1);
+      db.prepare('INSERT INTO proj_contact_unified (contact_uid) VALUES (?)').run('contact-1');
+      db.prepare('INSERT INTO proj_chats (chat_id, display_name, last_message_preview) VALUES (?, ?, ?)').run('chat-1', 'Private Name', 'incoming text');
+      db.prepare('INSERT INTO proj_messages (message_id, chat_id, timestamp, from_me, payload) VALUES (?, ?, ?, ?, ?)').run('sent-1', 'chat-1', 2, 1, '{"sent":true}');
+      db.prepare('INSERT INTO proj_messages (message_id, chat_id, timestamp, from_me, payload) VALUES (?, ?, ?, ?, ?)').run('incoming-1', 'chat-1', 1, 0, '{"incoming":true}');
+      db.prepare('INSERT INTO proj_message_media (message_id, media_kind) VALUES (?, ?)').run('incoming-1', 'image');
+
+      const result = SessionRuntime.purgeUiDataDatabase(db, { preserveOutgoingMessages: true });
+      assert(result.changes > 0);
+      assert.strictEqual(db.prepare('SELECT COUNT(*) AS count FROM ingest_events').get().count, 0);
+      assert.strictEqual(db.prepare('SELECT COUNT(*) AS count FROM proj_contact_unified').get().count, 0);
+      assert.deepStrictEqual(db.prepare('SELECT message_id, from_me FROM proj_messages ORDER BY message_id').all(), [
+        { message_id: 'sent-1', from_me: 1 },
+      ]);
+      const chat = db.prepare('SELECT display_name, last_message_preview, last_message_id FROM proj_chats WHERE chat_id = ?').get('chat-1');
+      assert.strictEqual(chat.display_name, null);
+      assert.strictEqual(chat.last_message_preview, null);
+      assert.strictEqual(chat.last_message_id, 'sent-1');
+    } finally {
+      db.close();
+    }
   });
 
   await runTest('magic-link capabilities fall back to role defaults when rows are missing', async () => {
@@ -1808,6 +1888,49 @@ async function withPendingContextDb(fn) {
         targetCommunityId: '120363999999999999@g.us',
       });
       assert.strictEqual(result.pass, true);
+    });
+  });
+
+  await runTest('automation linked group context exposes parent community id', async () => {
+    await withRuntime(async (runtime) => {
+      runtime.db.prepare(`INSERT INTO proj_community (community_jid, subject) VALUES (?, ?)`)
+        .run('120363999999999999@g.us', 'Test Community');
+      runtime.db.prepare(`INSERT INTO proj_community_link (community_jid, group_jid, is_announcement_group) VALUES (?, ?, ?)`)
+        .run('120363999999999999@g.us', '120363111111111111@g.us', 0);
+
+      const messageEntries = runtime.buildAutomationTriggerEntries('messages.upsert', {
+        type: 'notify',
+        messages: [{
+          id: 'msg-community-context',
+          chatId: '120363111111111111@g.us',
+          sender: '8801000000111@s.whatsapp.net',
+          text: 'community linked group message',
+          isGroup: true,
+          fromMe: false,
+          raw: {
+            key: {
+              id: 'msg-community-context',
+              remoteJid: '120363111111111111@g.us',
+              participant: '8801000000111@s.whatsapp.net',
+            },
+            message: { conversation: 'community linked group message' },
+          },
+        }],
+      });
+      const incoming = messageEntries.find((entry) => entry.triggerType === 'trigger_incoming_message');
+      assert.strictEqual(incoming?.outputs?.chatId, '120363111111111111@g.us');
+      assert.strictEqual(incoming?.outputs?.communityId, '120363999999999999@g.us');
+      assert.strictEqual(incoming?.outputs?.community?.id, '120363999999999999@g.us');
+
+      const groupEntries = runtime.buildAutomationTriggerEntries('groups.update', [{
+        id: '120363111111111111@g.us',
+        subject: 'Linked Group',
+      }]);
+      const communityUpdate = groupEntries.find((entry) => entry.triggerType === 'trigger_community_update');
+      assert.strictEqual(communityUpdate?.outputs?.chatId, '120363999999999999@g.us');
+      assert.strictEqual(communityUpdate?.outputs?.communityId, '120363999999999999@g.us');
+      assert.strictEqual(communityUpdate?.outputs?.groupId, '120363111111111111@g.us');
+      assert.strictEqual(communityUpdate?.outputs?.sourceChatId, '120363111111111111@g.us');
     });
   });
 

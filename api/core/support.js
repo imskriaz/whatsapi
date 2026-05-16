@@ -5,6 +5,7 @@ const dotenv = require('dotenv');
 const globalDb = require('./db');
 const { getMagicLinkSecret } = require('./security-config');
 const Access = require('./access');
+const { normalizeUserFeatures } = require('./user-features');
 const { normalizeSystemRole } = Access;
 const loginSessionFingerprintColumnCache = new WeakMap();
 
@@ -368,6 +369,7 @@ function formatDashboardAuthUser(row) {
     isSuperAdmin: Access.isSuperAdminUser({ role }),
     canCreateMagicLinks: db ? Access.roleAllowsCapability(db, role, 'create_magic_links') : false,
     canManageLinks: db ? Access.roleAllowsCapability(db, role, 'manage_links') : false,
+    features: normalizeUserFeatures(row),
   };
 }
 

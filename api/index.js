@@ -7,6 +7,21 @@ const automationRoutes = require('../automation/routes');
 const whatsappRoutes = require('./whatsapp/router');
 const whatsappToolsRoutes = require('./whatsapp/tools');
 const { dashboardRouter } = require('./ui/ui');
+const {
+  isWhatsappRouteAllowedWhenUiDisabled,
+  normalizeUserFeatures,
+} = require('./core/user-features');
+
+function requireWhatsappUiFeature(req, res, next) {
+  const features = normalizeUserFeatures(req.authUser || {});
+  if (features.ui || isWhatsappRouteAllowedWhenUiDisabled(req.method, req.originalUrl || req.path)) {
+    return next();
+  }
+  return res.status(403).json({
+    success: false,
+    message: 'WhatsApp UI data access is disabled for this user',
+  });
+}
 
 function mountBaseRoutes(app, rateLimit) {
   if (typeof rateLimit === 'function') {
@@ -40,8 +55,9 @@ function mountBaseRoutes(app, rateLimit) {
 module.exports = {
   mountBaseRoutes,
   mountAuthenticatedRoutes(app, Auth) {
-    app.use('/api', Auth.api, whatsappRoutes);
+    app.use('/api', Auth.api, requireWhatsappUiFeature, whatsappRoutes);
   },
+  requireWhatsappUiFeature,
 };
 
 function isWhatsappApiPath(path) {
