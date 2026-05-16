@@ -10,7 +10,7 @@
     "browser:audit": "node automation/browser.mjs audit",
     "test": "node test/automation.test.js",
     "test:ai-flow": "node automation/ai-eval.js --live --models=cloudflare",
-    "refresh": "git fetch origin && git reset --hard origin/main && git clean -fd -e .env -e sessions -e uploads && npm install"
+    "fetch": "git fetch origin && git reset --hard origin/main && git clean -fd -e .env -e sessions -e uploads && npm install"
   },
   "repository": {
     "type": "git",
