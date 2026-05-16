@@ -2763,11 +2763,34 @@ class SessionRuntime {
     return messages.length > 0 && messages.every((message) => !!message?.key?.fromMe);
   }
 
+  isKnownOutgoingProjectedMessage(messageId) {
+    const id = trimAutomationText(messageId);
+    if (!id) return false;
+    try {
+      const row = this.db.prepare('SELECT from_me FROM proj_messages WHERE message_id = ? LIMIT 1').get(id);
+      return Number(row?.from_me || 0) === 1;
+    } catch {
+      return false;
+    }
+  }
+
+  isOutgoingMessageUpdateItem(item = {}) {
+    const key = item?.key && typeof item.key === 'object' ? item.key : {};
+    if (Object.prototype.hasOwnProperty.call(key, 'fromMe')) return !!key.fromMe;
+    const messageId = trimAutomationText(key.id || item?.id || item?.messageId);
+    return this.isKnownOutgoingProjectedMessage(messageId);
+  }
+
+  isOutgoingOnlyMessageUpdatePayload(payload = {}) {
+    const updates = Array.isArray(payload) ? payload : [];
+    return updates.length > 0 && updates.every((item) => this.isOutgoingMessageUpdateItem(item));
+  }
+
   shouldRetainRawEvent(eventType, payload = {}) {
     if (this.isUiRetentionEnabled()) return true;
     const type = String(eventType || '').trim();
     if (type === 'messages.upsert') return this.isOutgoingOnlyMessagePayload(payload);
-    if (type === 'messages.update') return true;
+    if (type === 'messages.update') return this.isOutgoingOnlyMessageUpdatePayload(payload);
     if (type === 'connection.update' || type === 'creds.update' || type === 'session.account_changed') return true;
     if (type.startsWith('connection.') || type.endsWith('.error')) return true;
     return false;
@@ -2778,7 +2801,7 @@ class SessionRuntime {
     const type = String(eventType || '').trim();
     return type === 'messages.upsert'
       ? this.isOutgoingOnlyMessagePayload(payload)
-      : type === 'messages.update';
+      : (type === 'messages.update' && this.isOutgoingOnlyMessageUpdatePayload(payload));
   }
 
   shouldProcessContactNumberChange(numberChange) {

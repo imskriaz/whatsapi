@@ -175,6 +175,30 @@ function createUiPurgeFixtureDb() {
     }
   });
 
+  await runTest('UI-disabled runtime retains only outgoing message updates', async () => {
+    await withRuntime(async (runtime) => {
+      runtime.user = { features: { ui: false, api: true, automation: true } };
+      runtime.userFeatureCache = { loadedAt: 0, features: null };
+      runtime.db.prepare('INSERT INTO proj_messages (message_id, chat_id, from_me) VALUES (?, ?, ?)')
+        .run('sent-update-1', '8801000000001@s.whatsapp.net', 1);
+      runtime.db.prepare('INSERT INTO proj_messages (message_id, chat_id, from_me) VALUES (?, ?, ?)')
+        .run('incoming-update-1', '8801000000001@s.whatsapp.net', 0);
+
+      assert.strictEqual(runtime.shouldRetainRawEvent('messages.update', [
+        { key: { id: 'sent-update-2', remoteJid: '8801000000001@s.whatsapp.net', fromMe: true }, update: { status: 3 } },
+      ]), true);
+      assert.strictEqual(runtime.shouldRetainRawEvent('messages.update', [
+        { key: { id: 'incoming-update-2', remoteJid: '8801000000001@s.whatsapp.net', fromMe: false }, update: { status: 3 } },
+      ]), false);
+      assert.strictEqual(runtime.shouldRetainRawEvent('messages.update', [
+        { key: { id: 'sent-update-1', remoteJid: '8801000000001@s.whatsapp.net' }, update: { status: 3 } },
+      ]), true);
+      assert.strictEqual(runtime.shouldProjectRawEvent('messages.update', [
+        { key: { id: 'incoming-update-1', remoteJid: '8801000000001@s.whatsapp.net' }, update: { status: 3 } },
+      ]), false);
+    });
+  });
+
   await runTest('magic-link capabilities fall back to role defaults when rows are missing', async () => {
     const db = { prepare: () => ({ get: () => undefined }) };
     assert.strictEqual(Access.roleAllowsCapability(db, 'user', 'create_magic_links'), true);

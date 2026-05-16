@@ -10,6 +10,7 @@
 - disabling UI now also purges existing per-session WhatsApp UI projections and scoped local contact rows for the user, while keeping scheduled messages and outgoing sent-message records
 - UI-disabled users are blocked from WhatsApp dashboard/read-data routes such as chats, contacts, groups, and messages, while session management and send/bulk/status send routes stay available for API-only operation
 - the API Explorer now filters its catalog for UI-disabled users so API-only users see the allowed session, send, bulk/status send, and scheduled-message endpoints instead of blocked dashboard/read-data endpoints
+- UI-disabled retention now filters `messages.update` events too, keeping only updates proven to belong to outgoing/sent messages
 - validation:
   - `node --check api/index.js`
   - `node --check api/core/user-features.js`
@@ -26,6 +27,7 @@
   - `node --check dashboard/app-init.js`
   - `node --check dashboard/app-overlays.js`
   - runtime UI purge smoke confirmed incoming projections/raw events are deleted while outgoing sent-message projection remains
+  - regression coverage confirms UI-disabled message updates are retained only for outgoing/sent messages
   - `npm test`
 
 ## 2026-05-07 - Swagger Authorize API key auth
