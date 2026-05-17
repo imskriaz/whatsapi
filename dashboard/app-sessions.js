@@ -879,6 +879,7 @@ function renderSessions() {
   if (btnSessionManager) {
     btnSessionManager.style.display = sessionPickerAllowed ? '' : 'none';
   }
+  if (typeof updateApiOnlySessionTrigger === 'function') updateApiOnlySessionTrigger();
 
   if (!state.sessions.length) {
     if (window.MAGIC_MODE) {

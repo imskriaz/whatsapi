@@ -544,13 +544,21 @@ function isWeakIdentityLabel(value) {
 
 function getSessionDisplayName(session) {
   if (!session) return 'Session';
-  const primary = String(session.phoneNumber || session.sessionId || 'Session').trim();
-  const peers = (state.sessions || []).filter((s) => String(s?.phoneNumber || s?.sessionId || '').trim() === primary);
+  const primary = String(session.phoneNumber || session.phone || session.user?.phoneNumber || session.sessionId || 'Session').trim();
+  const peers = (state.sessions || []).filter((s) => String(s?.phoneNumber || s?.phone || s?.user?.phoneNumber || s?.sessionId || '').trim() === primary);
   if (peers.length > 1) {
     const idx = peers.findIndex((s) => s.sessionId === session.sessionId);
     return `${primary} (${idx + 1})`;
   }
   return primary;
+}
+
+function getSessionPhoneFirstLabel(sessionOrId) {
+  const session = typeof sessionOrId === 'string'
+    ? (state.sessions || []).find((s) => s?.sessionId === sessionOrId) || { sessionId: sessionOrId }
+    : sessionOrId;
+  if (!session) return '';
+  return String(session.phoneNumber || session.phone || session.user?.phoneNumber || session.sessionId || '').trim();
 }
 
 function getSessionSecondaryDisplay(session) {

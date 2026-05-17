@@ -9,9 +9,14 @@
 - simplified the API-only workspace header by removing the UI-disabled explanatory copy and keeping the mobile menu as a top-row icon action
 - moved the API endpoint selector into a dedicated picker modal with category, group, and search filters, leaving the main Explorer focused on the selected endpoint
 - changed the right Explorer column to tabs for Response, History, and Snippets so it stays the same visual height as the request column
+- changed session UI labels to prefer the WhatsApp phone number and fall back to session id only when no phone is available
+- added the API-only header session switcher and compact UI/API/Automation package toggles in the admin users table
+- increased shared modal padding and enlarged the API Explorer request body and response blocks for fuller page usage
 - cache-busted the dashboard CSS and API Explorer script URLs so the compact layout loads immediately after deploy
 - validation:
   - `node --check dashboard/app-overlays.js`
+  - `node --check dashboard/app-core.js`
+  - `node --check dashboard/app-sessions.js`
   - `npm test`
   - Playwright render check on `/app` confirmed compact desktop/mobile API Explorer layout and context-menu entry points
   - Playwright UI-disabled super-admin render check at 1366x820 and 390x844 confirmed the API-only Explorer has visible message/send endpoint cards, no detected clipped labels/paths, balanced mobile category pills, one-row mobile header/menu, selector modal group filtering, right-column tabs, equal desktop request/response panel heights, and zero leftover temporary QA users

@@ -1041,17 +1041,57 @@ async function loadUsersIntoBody(bodyEl) {
     const lastLogin = u.last_login_at ? new Date(u.last_login_at).toLocaleDateString() : '-';
     const planBadge = u.plan === 'enterprise' ? '#f59e0b' : u.plan === 'pro' ? '#6366f1' : '#8696a0';
     const features = typeof getUserFeatureFlags === 'function' ? getUserFeatureFlags(u) : (u.features || { ui: true, api: true, automation: true });
-    const featureText = ['ui', 'api', 'automation']
-      .filter((key) => features[key] !== false)
-      .map((key) => key.toUpperCase())
-      .join(' / ') || 'None';
     tr.innerHTML =
       `<td>${escapeHtml(String(u.id))}</td><td>${escapeHtml(_userPrimaryLabel(u))}</td>` +
       `<td><span class="${escapeHtml(badgeClass)}">${escapeHtml(u.role)}</span></td>` +
       `<td><span style="font-size:11px;color:${planBadge};font-weight:600;">${escapeHtml(u.plan || 'free')}</span></td>` +
-      `<td><span style="font-size:11px;color:var(--text-2);">${escapeHtml(featureText)}</span></td>` +
+      `<td></td>` +
       `<td>${u.active ? 'Yes' : 'No'}</td>` +
       `<td style="font-size:11px;color:var(--text-2);">${escapeHtml(lastLogin)}</td>`;
+
+    const featureCell = tr.querySelectorAll('td')[4];
+    const featureWrap = document.createElement('div');
+    featureWrap.className = 'admin-package-feature-toggles';
+    const featureOptions = [
+      { key: 'ui', label: 'UI' },
+      { key: 'api', label: 'API' },
+      { key: 'automation', label: 'Automation' },
+    ];
+    featureOptions.forEach(({ key, label }) => {
+      const item = document.createElement('label');
+      item.className = 'admin-package-feature-toggle';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.checked = features[key] !== false;
+      input.onchange = async () => {
+        const next = {
+          ui: featureWrap.querySelector('input[data-feature="ui"]')?.checked ?? true,
+          api: featureWrap.querySelector('input[data-feature="api"]')?.checked ?? true,
+          automation: featureWrap.querySelector('input[data-feature="automation"]')?.checked ?? true,
+        };
+        if (!next.ui && !next.api) {
+          input.checked = true;
+          showToast('At least UI or API must stay enabled');
+          return;
+        }
+        input.disabled = true;
+        const r = await apiFetch(`/api/users/${u.id}/features`, { method: 'PUT', body: JSON.stringify(next) });
+        const rd = await r.json();
+        input.disabled = false;
+        if (!rd.success) {
+          input.checked = !input.checked;
+          showToast(rd.message || 'Failed');
+          return;
+        }
+        u.features = rd.data?.features || next;
+        showToast('Feature access updated');
+      };
+      input.dataset.feature = key;
+      item.appendChild(input);
+      item.appendChild(document.createTextNode(label));
+      featureWrap.appendChild(item);
+    });
+    featureCell.appendChild(featureWrap);
 
     const td = document.createElement('td');
     td.className = 'd-flex gap-1 justify-content-end';
@@ -1585,7 +1625,7 @@ async function buildApiExplorer(bodyEl, prefill = null) {
 
   const bodyTa = document.createElement('textarea');
   bodyTa.className = 'api-textarea';
-  bodyTa.style.cssText = 'height:92px;font-family:monospace;font-size:12px';
+  bodyTa.style.cssText = 'height:210px;font-family:monospace;font-size:12px';
 
   const sendBtn = document.createElement('button');
   sendBtn.type = 'button';
@@ -1598,7 +1638,7 @@ async function buildApiExplorer(bodyEl, prefill = null) {
 
   const responsePre = document.createElement('pre');
   responsePre.className = 'mt-1 p-2 rounded small border border-secondary overflow-auto';
-  responsePre.style.cssText = 'background:var(--bg-0);color:var(--text-1);max-height:220px;min-height:104px;min-width:0;font-size:11px';
+  responsePre.style.cssText = 'background:var(--bg-0);color:var(--text-1);max-height:420px;min-height:210px;min-width:0;font-size:11px';
   responsePre.textContent = 'Response will appear here...';
 
   const rightTabButtons = new Map();
@@ -1979,6 +2019,9 @@ function renderApiOnlyWorkspace() {
         <div class="api-only-title-main">API Workspace</div>
       </div>
       <div class="api-only-top-menu" aria-label="API-only navigation">
+        <button type="button" id="apiOnlySessionBtn" class="api-only-session-trigger" aria-haspopup="dialog">
+          <i class="bi bi-phone"></i><span>Session</span>
+        </button>
         <button type="button" id="apiOnlyMenuBtn" class="api-only-menu-trigger" aria-label="Open menu" aria-haspopup="menu" aria-expanded="false">
           <i class="bi bi-grid-3x3-gap"></i><span>Menu</span>
         </button>
@@ -1986,13 +2029,19 @@ function renderApiOnlyWorkspace() {
     </div>
     <div id="apiOnlyExplorerBody" style="flex:1;min-height:0;overflow:auto;padding:18px;"></div>
   `;
-  refreshApiOnlySessions().catch(() => {});
+  refreshApiOnlySessions().then(() => updateApiOnlySessionTrigger()).catch(() => updateApiOnlySessionTrigger());
   const body = shell.querySelector('#apiOnlyExplorerBody');
   buildApiExplorer(body).catch((error) => {
     body.innerHTML = `<div style="color:#ef4444;font-size:13px;">${escapeHtml(error?.message || 'Failed to load API explorer')}</div>`;
   });
   const menuBtn = shell.querySelector('#apiOnlyMenuBtn');
   if (menuBtn) menuBtn.onclick = () => openApiOnlyContextMenu(menuBtn, { featureFlags, isSuperAdmin });
+  const sessionBtn = shell.querySelector('#apiOnlySessionBtn');
+  if (sessionBtn) sessionBtn.onclick = () => {
+    updateApiOnlySessionTrigger();
+    if (typeof openSessionPickerPopup === 'function') openSessionPickerPopup('apiOnlySessionBtn');
+  };
+  updateApiOnlySessionTrigger();
 }
 
 function clearApiOnlyWorkspace() {
@@ -2015,7 +2064,19 @@ async function refreshApiOnlySessions() {
   const sessions = data.success && Array.isArray(data.data) ? data.data : [];
   state.sessions = sessions;
   if (!state.activeSessionId && sessions[0]?.sessionId) state.activeSessionId = sessions[0].sessionId;
+  updateApiOnlySessionTrigger();
   return sessions;
+}
+
+function updateApiOnlySessionTrigger() {
+  const btn = document.getElementById('apiOnlySessionBtn');
+  if (!btn) return;
+  const active = (state.sessions || []).find((s) => s?.sessionId === state.activeSessionId) || (state.sessions || [])[0] || null;
+  const label = typeof getSessionPhoneFirstLabel === 'function'
+    ? getSessionPhoneFirstLabel(active)
+    : String(active?.phoneNumber || active?.sessionId || '').trim();
+  btn.innerHTML = `<i class="bi bi-phone"></i><span>${escapeHtml(label || 'No session')}</span>`;
+  btn.disabled = !(state.sessions || []).length;
 }
 
 function closeApiOnlyContextMenu() {
@@ -5016,7 +5077,7 @@ function openAdminPanelOverlay(options = {}) {
   card.appendChild(tabBar);
 
   const body = document.createElement('div');
-  body.style.cssText = 'flex:1;overflow-y:auto;padding:16px;';
+  body.style.cssText = 'flex:1;overflow-y:auto;padding:20px;';
   card.appendChild(body);
   overlay.appendChild(card);
   document.body.appendChild(overlay);
@@ -5086,7 +5147,7 @@ async function _adminLoadUsers(bodyEl, filter = 'all') {
       <th style="padding:8px;text-align:left;">Contact</th>
       <th style="padding:8px;text-align:left;">Role</th>
       <th style="padding:8px;text-align:left;">Plan</th>
-      <th style="padding:8px;text-align:left;">Sessions</th>
+      <th style="padding:8px;text-align:left;">Package</th>
       <th style="padding:8px;text-align:left;">Status</th>
       <th style="padding:8px;text-align:left;">Last Login</th>
       <th style="padding:8px;text-align:left;">Actions</th>
@@ -5144,6 +5205,49 @@ async function _adminLoadUsers(bodyEl, filter = 'all') {
         const d = await r.json(); showToast(d.success ? 'Limit saved' : (d.message || 'Failed'));
       };
       limitCell.appendChild(limitInp);
+      const features = typeof getUserFeatureFlags === 'function' ? getUserFeatureFlags(u) : (u.features || { ui: true, api: true, automation: true });
+      const featureWrap = document.createElement('div');
+      featureWrap.className = 'admin-package-feature-toggles';
+      featureWrap.style.marginTop = '5px';
+      [
+        { key: 'ui', label: 'UI' },
+        { key: 'api', label: 'API' },
+        { key: 'automation', label: 'Automation' },
+      ].forEach(({ key, label }) => {
+        const item = document.createElement('label');
+        item.className = 'admin-package-feature-toggle';
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.dataset.feature = key;
+        input.checked = features[key] !== false;
+        input.onchange = async () => {
+          const next = {
+            ui: featureWrap.querySelector('input[data-feature="ui"]')?.checked ?? true,
+            api: featureWrap.querySelector('input[data-feature="api"]')?.checked ?? true,
+            automation: featureWrap.querySelector('input[data-feature="automation"]')?.checked ?? true,
+          };
+          if (!next.ui && !next.api) {
+            input.checked = true;
+            showToast('At least UI or API must stay enabled');
+            return;
+          }
+          input.disabled = true;
+          const r = await apiFetch(`/api/users/${u.id}/features`, { method: 'PUT', body: JSON.stringify(next) });
+          const d = await r.json();
+          input.disabled = false;
+          if (!d.success) {
+            input.checked = !input.checked;
+            showToast(d.message || 'Failed');
+            return;
+          }
+          u.features = d.data?.features || next;
+          showToast('Feature access updated');
+        };
+        item.appendChild(input);
+        item.appendChild(document.createTextNode(label));
+        featureWrap.appendChild(item);
+      });
+      limitCell.appendChild(featureWrap);
 
       // Action buttons
       const actTd = tr.querySelector('td:last-child');
@@ -5474,10 +5578,16 @@ async function _adminViewUserDetail(userId) {
         const statusLabel = typeof getSessionConnectionLabel === 'function'
           ? getSessionConnectionLabel(session)
           : (isConnected ? 'Connected' : (status || 'Disconnected'));
+        const primaryLabel = typeof getSessionPhoneFirstLabel === 'function'
+          ? (getSessionPhoneFirstLabel(session) || sessionId)
+          : (session.phoneNumber || sessionId);
+        const secondaryLabel = typeof getSessionSecondaryDisplay === 'function'
+          ? getSessionSecondaryDisplay(session)
+          : (session.name || '');
         const sr = document.createElement('div');
         sr.style.cssText = 'display:flex;align-items:center;gap:10px;margin-bottom:6px;font-size:12px;background:#131c21;border-radius:6px;padding:8px 12px;cursor:pointer;';
         const roleColor = role === 'Owner' ? '#00a884' : role === 'admin' ? '#fb923c' : '#53bdeb';
-        sr.innerHTML = `<span style="color:${isConnected?'#00a884':'#8696a0'};">${isConnected ? 'Connected' : 'Offline'}</span><span style="color:var(--text-1);font-weight:500;flex:1;">${sessionId}</span><span style="color:var(--text-2);font-size:11px;">${session.phoneNumber||''} ${session.name||''}</span><span style="font-size:10px;background:var(--bg-3);padding:1px 6px;border-radius:4px;color:var(--text-2);">${statusLabel}</span><span style="font-size:10px;background:#1a3a2a;padding:1px 7px;border-radius:4px;color:${roleColor};">${role}</span>`;
+        sr.innerHTML = `<span style="color:${isConnected?'#00a884':'#8696a0'};">${isConnected ? 'Connected' : 'Offline'}</span><span style="color:var(--text-1);font-weight:500;flex:1;">${escapeHtml(primaryLabel)}</span><span style="color:var(--text-2);font-size:11px;">${escapeHtml(secondaryLabel || '')}</span><span style="font-size:10px;background:var(--bg-3);padding:1px 6px;border-radius:4px;color:var(--text-2);">${statusLabel}</span><span style="font-size:10px;background:#1a3a2a;padding:1px 7px;border-radius:4px;color:${roleColor};">${role}</span>`;
         sr.onclick = () => { d.close(); _adminViewSessionDetail(sessionId); };
         if (isDelegated) {
           const delBtn = document.createElement('button'); delBtn.type = 'button';
@@ -5627,8 +5737,8 @@ async function _adminLoadSessions(bodyEl) {
     const table = document.createElement('table');
     table.className = 'data-table';
     table.innerHTML = `<thead><tr style="color:var(--text-2);border-bottom:1px solid var(--bg-3);background:#131c21;">
-      <th style="padding:8px;text-align:left;">Session ID</th>
-      <th style="padding:8px;text-align:left;">Phone / Name</th>
+      <th style="padding:8px;text-align:left;">Phone</th>
+      <th style="padding:8px;text-align:left;">Name</th>
       <th style="padding:8px;text-align:left;">Owner</th>
       <th style="padding:8px;text-align:left;">Status</th>
       <th style="padding:8px;text-align:left;">Actions</th>
@@ -5648,9 +5758,15 @@ async function _adminLoadSessions(bodyEl) {
       const owner = s.user
         ? (typeof s.user === 'object' ? _userPrimaryLabel(s.user) : s.user)
         : '-';
+      const primaryLabel = typeof getSessionPhoneFirstLabel === 'function'
+        ? (getSessionPhoneFirstLabel(s) || s.sessionId || '-')
+        : (s.phoneNumber || s.sessionId || '-');
+      const secondaryLabel = typeof getSessionSecondaryDisplay === 'function'
+        ? getSessionSecondaryDisplay(s)
+        : (s.name || '');
       tr.innerHTML = `
-        <td style="padding:7px 8px;color:var(--text-1);font-family:monospace;font-size:11px;">${s.sessionId || '-'}</td>
-        <td style="padding:7px 8px;"><div style="color:var(--text-1);">${s.phoneNumber || '-'}</div><div style="color:var(--text-2);font-size:11px;">${s.name || ''}</div></td>
+        <td style="padding:7px 8px;color:var(--text-1);font-weight:600;">${escapeHtml(primaryLabel)}</td>
+        <td style="padding:7px 8px;"><div style="color:var(--text-1);">${escapeHtml(secondaryLabel || '-')}</div></td>
         <td style="padding:7px 8px;color:var(--text-2);">${owner}</td>
         <td style="padding:7px 8px;"><span style="color:${connected ? '#00a884' : '#8696a0'};">${connectionLabel}</span></td>
         <td style="padding:7px 8px;display:flex;gap:5px;flex-wrap:wrap;"></td>`;
@@ -6040,7 +6156,10 @@ async function _adminViewSessionDetail(sessionId) {
   const connectionLabel = typeof getSessionConnectionLabel === 'function'
     ? getSessionConnectionLabel(s)
     : (connected ? 'Connected' : (connectionStatus || 'Disconnected'));
-  d.hdr.querySelector('span').innerHTML = `<i class="bi bi-phone" style="color:#00a884;margin-right:8px;"></i>${s.sessionId} <span style="font-size:11px;color:${connected ? '#00a884' : '#8696a0'};">${connected ? '● Connected' : `○ ${connectionLabel}`}</span>`;
+  const sessionPrimaryLabel = typeof getSessionPhoneFirstLabel === 'function'
+    ? (getSessionPhoneFirstLabel(s) || s.sessionId)
+    : (s.phoneNumber || s.sessionId);
+  d.hdr.querySelector('span').innerHTML = `<i class="bi bi-phone" style="color:#00a884;margin-right:8px;"></i>${escapeHtml(sessionPrimaryLabel)} <span style="font-size:11px;color:${connected ? '#00a884' : '#8696a0'};">${connected ? '● Connected' : `○ ${connectionLabel}`}</span>`;
 
   function loadInfo(el) {
     const s1 = _adminDetailSection('Session Info');

@@ -2479,7 +2479,7 @@ mark.msg-search-highlight {
   justify-content: center;
   z-index: 9100;
   overflow-y: auto;
-  padding: 16px;
+  padding: 18px;
   box-sizing: border-box;
 }
 
@@ -2505,7 +2505,7 @@ mark.msg-search-highlight {
 }
 
 .overlay-header {
-  padding: 10px 16px;
+  padding: 12px 18px;
   border-bottom: 1px solid var(--bg-4);
   background: var(--bg-2);
   display: flex;
@@ -2534,14 +2534,14 @@ mark.msg-search-highlight {
 }
 
 .overlay-body {
-  padding: 16px;
+  padding: 20px;
   overflow-y: auto;
   flex: 1;
   color: var(--text-1);
 }
 
 .overlay-body--settings {
-  padding: 20px;
+  padding: 22px;
 }
 
 .overlay-body--col-gap {
@@ -3433,7 +3433,13 @@ mark.msg-search-highlight {
   min-width: 0 !important;
 }
 
+.api-explorer-request-col textarea.api-textarea {
+  min-height: 210px;
+}
+
 .api-explorer-response-col pre {
+  min-height: 210px;
+  max-height: 420px;
   margin-bottom: 0;
 }
 
@@ -3527,6 +3533,33 @@ mark.msg-search-highlight {
 .api-explorer-selector-modal-body .api-explorer-endpoint-list {
   flex: 1;
   max-height: none;
+}
+
+.admin-package-feature-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 150px;
+}
+
+.admin-package-feature-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 1px solid var(--bg-4);
+  border-radius: 999px;
+  background: var(--bg-2);
+  color: var(--text-2);
+  font-size: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.admin-package-feature-toggle input {
+  width: 12px;
+  height: 12px;
+  accent-color: var(--accent);
 }
 
 .api-explorer-empty {
@@ -3841,7 +3874,8 @@ mark.msg-search-highlight {
   flex-shrink: 0;
 }
 
-.api-only-menu-trigger {
+.api-only-menu-trigger,
+.api-only-session-trigger {
   background: var(--bg-3);
   border: 1px solid var(--bg-4);
   color: var(--text-1);
@@ -3857,8 +3891,25 @@ mark.msg-search-highlight {
   min-height: 36px;
 }
 
+.api-only-session-trigger {
+  max-width: min(260px, 44vw);
+}
+
+.api-only-session-trigger span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.api-only-session-trigger:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .api-only-menu-trigger:hover,
-.api-only-menu-trigger[aria-expanded="true"] {
+.api-only-menu-trigger[aria-expanded="true"],
+.api-only-session-trigger:not(:disabled):hover {
   background: var(--hover-overlay);
 }
 
@@ -5669,6 +5720,13 @@ mark.msg-search-highlight {
   }
   .overlay {
     align-items: flex-end;
+    padding: 10px;
+  }
+  .overlay-header {
+    padding: 12px 14px;
+  }
+  .overlay-body {
+    padding: 14px;
   }
 }
 
