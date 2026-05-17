@@ -1,5 +1,15 @@
 # WhatsApi Rewrite Log
 
+## 2026-05-17 - Compact API Explorer UI
+
+- compacted the API Explorer catalog with smaller category and endpoint rows, reduced spacing, and denser request controls
+- moved request body, response, snippets, and response history into a clearer request/response workspace that collapses cleanly on mobile
+- fixed API Explorer mobile overflow by removing fixed response width and tightening responsive grid behavior
+- validation:
+  - `node --check dashboard/app-overlays.js`
+  - `npm test`
+  - Playwright render check on `/app` confirmed compact desktop/mobile API Explorer layout and context-menu entry points
+
 ## 2026-05-17 - Fetch command server restart
 
 - replaced the inline `npm run fetch` shell chain with `automation/fetch-restart.mjs`, preserving the existing `git fetch`, `git reset --hard origin/main`, `git clean`, and `npm install` steps before restarting the local server
@@ -9,6 +19,8 @@
   - package JSON parse check
   - `npm run server:restart` started `node index.js` and confirmed `GET /api/health`
   - `npm test`
+  - fixed Windows npm install invocation after full-fetch validation exposed `spawn EINVAL` for `npm.cmd`
+  - `npm run fetch` completed the reset/install/restart path and confirmed `GET /api/health`
 
 ## 2026-05-17 - API-only workspace context menu and schedules
 

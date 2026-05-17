@@ -1232,7 +1232,8 @@ async function getApiExplorerEndpoints() {
 async function buildApiExplorer(bodyEl, prefill = null) {
   bodyEl.innerHTML = '<div style="color:var(--text-2);font-size:12px;">Loading API catalog...</div>';
   const existingPadding = bodyEl.style.padding || '';
-  bodyEl.style.cssText = 'display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto';
+  bodyEl.classList.add('api-explorer-shell');
+  bodyEl.style.cssText = 'display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto';
   if (existingPadding) bodyEl.style.padding = existingPadding;
   let catalog;
   try {
@@ -1247,14 +1248,14 @@ async function buildApiExplorer(bodyEl, prefill = null) {
 
   // â”€â”€ API Key section â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const keySection = document.createElement('div');
-  keySection.style.cssText = 'background:var(--bg-0);border-radius:8px;padding:10px 12px;border:1px solid var(--bg-3)';
+  keySection.className = 'api-explorer-key-section';
 
   const keyTitle = document.createElement('div');
-  keyTitle.style.cssText = 'font-size:11px;font-weight:600;color:var(--text-2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px';
+  keyTitle.className = 'api-explorer-section-title';
   keyTitle.textContent = 'Your API Key';
 
   const keyRow = document.createElement('div');
-  keyRow.style.cssText = 'display:flex;align-items:center;gap:6px';
+  keyRow.className = 'api-explorer-key-row';
 
   const keyInput = document.createElement('input');
   keyInput.type = 'text';
@@ -1498,7 +1499,8 @@ async function buildApiExplorer(bodyEl, prefill = null) {
   }
 
   const pathParamsWrap = document.createElement('div');
-  pathParamsWrap.style.cssText = 'display:none;gap:10px;flex-wrap:wrap;';
+  pathParamsWrap.className = 'api-explorer-path-params';
+  pathParamsWrap.style.display = 'none';
   const pathParamInputs = new Map();
 
   const helpEl = document.createElement('div');
@@ -1506,25 +1508,25 @@ async function buildApiExplorer(bodyEl, prefill = null) {
   helpEl.style.cssText = 'color:#9ca3af;background:var(--bg-0);border-radius:6px;padding:6px 10px;display:none';
 
   const bodyLabel = document.createElement('div');
-  bodyLabel.className = 'small text-secondary';
+  bodyLabel.className = 'api-explorer-section-title';
   bodyLabel.textContent = 'Request Body (JSON)';
 
   const bodyTa = document.createElement('textarea');
   bodyTa.className = 'api-textarea';
-  bodyTa.style.cssText = 'height:110px;font-family:monospace;font-size:12px';
+  bodyTa.style.cssText = 'height:92px;font-family:monospace;font-size:12px';
 
   const sendBtn = document.createElement('button');
   sendBtn.type = 'button';
-  sendBtn.className = 'btn btn-success btn-sm';
+  sendBtn.className = 'btn btn-success btn-sm api-explorer-send-btn';
   sendBtn.textContent = 'Send Request';
 
   const responseLabel = document.createElement('div');
-  responseLabel.className = 'small text-secondary';
+  responseLabel.className = 'api-explorer-section-title';
   responseLabel.textContent = 'Response';
 
   const responsePre = document.createElement('pre');
   responsePre.className = 'mt-1 p-2 rounded small border border-secondary overflow-auto';
-  responsePre.style.cssText = 'background:var(--bg-0);color:var(--text-1);max-height:320px;min-height:120px;min-width:560px;font-size:11px';
+  responsePre.style.cssText = 'background:var(--bg-0);color:var(--text-1);max-height:220px;min-height:104px;min-width:0;font-size:11px';
   responsePre.textContent = 'Response will appear here...';
 
   function extractPathParamNames(path) {
@@ -1674,8 +1676,8 @@ async function buildApiExplorer(bodyEl, prefill = null) {
 
   // â”€â”€ Swagger UI link â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const swaggerLink = document.createElement('div');
-  swaggerLink.style.cssText = 'background:var(--bg-1);border-radius:8px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;border:1px solid var(--bg-3);';
-  swaggerLink.innerHTML = '<div style="font-size:12px;color:var(--text-2);"><i class="bi bi-book me-1"></i>Full API documentation with schemas</div>';
+  swaggerLink.className = 'api-explorer-docs-link';
+  swaggerLink.innerHTML = '<div><i class="bi bi-book me-1"></i>Full API docs</div>';
   const swaggerBtn = document.createElement('a');
   swaggerBtn.href = '/api-docs';
   swaggerBtn.target = '_blank';
@@ -1689,24 +1691,35 @@ async function buildApiExplorer(bodyEl, prefill = null) {
   bodyEl.appendChild(divider);
   bodyEl.appendChild(endpointSel);
   bodyEl.appendChild(browserWrap);
-  bodyEl.appendChild(pathParamsWrap);
-  bodyEl.appendChild(helpEl);
-  bodyEl.appendChild(bodyLabel);
-  bodyEl.appendChild(bodyTa);
-  bodyEl.appendChild(sendBtn);
-  bodyEl.appendChild(responseLabel);
-  bodyEl.appendChild(responsePre);
+
+  const requestGrid = document.createElement('div');
+  requestGrid.className = 'api-explorer-request-grid';
+  const requestCol = document.createElement('div');
+  requestCol.className = 'api-explorer-request-col';
+  const responseCol = document.createElement('div');
+  responseCol.className = 'api-explorer-response-col';
+  requestCol.appendChild(pathParamsWrap);
+  requestCol.appendChild(helpEl);
+  requestCol.appendChild(bodyLabel);
+  requestCol.appendChild(bodyTa);
+  requestCol.appendChild(sendBtn);
+  responseCol.appendChild(responseLabel);
+  responseCol.appendChild(responsePre);
+  responseCol.appendChild(historyEl);
+  requestGrid.appendChild(requestCol);
+  requestGrid.appendChild(responseCol);
+  bodyEl.appendChild(requestGrid);
 
   // â”€â”€ Code snippets section â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const snippetHeader = document.createElement('div');
-  snippetHeader.style.cssText = 'font-size:11px;font-weight:600;color:var(--text-2);text-transform:uppercase;letter-spacing:.05em;margin-top:4px';
+  snippetHeader.className = 'api-explorer-section-title';
   snippetHeader.textContent = 'Code Snippets';
 
   const snippetTabs = document.createElement('div');
   snippetTabs.style.cssText = 'display:flex;gap:4px;margin-top:6px;';
 
   const snippetPre = document.createElement('pre');
-  snippetPre.style.cssText = 'background:var(--bg-0);color:var(--text-1);border:1px solid var(--bg-3);border-radius:6px;padding:10px;font-size:11px;overflow-x:auto;max-height:200px;margin:6px 0 0;white-space:pre';
+  snippetPre.style.cssText = 'background:var(--bg-0);color:var(--text-1);border:1px solid var(--bg-3);border-radius:6px;padding:10px;font-size:11px;overflow-x:auto;max-height:140px;margin:6px 0 0;white-space:pre';
 
   const snippetCopyBtn = document.createElement('button');
   snippetCopyBtn.type = 'button';
@@ -1802,10 +1815,10 @@ async function buildApiExplorer(bodyEl, prefill = null) {
   }
   updateSnippet();
 
-  bodyEl.appendChild(snippetHeader);
-  bodyEl.appendChild(snippetTabs);
-  bodyEl.appendChild(snippetPre);
-  bodyEl.appendChild(snippetCopyBtn);
+  responseCol.appendChild(snippetHeader);
+  responseCol.appendChild(snippetTabs);
+  responseCol.appendChild(snippetPre);
+  responseCol.appendChild(snippetCopyBtn);
 }
 
 function renderApiOnlyWorkspace() {

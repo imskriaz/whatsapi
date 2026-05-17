@@ -3080,12 +3080,57 @@ mark.msg-search-highlight {
   resize: vertical;
 }
 
-/* ── Context / dropdown menus ── */
+/* ── API Explorer ── */
+.api-explorer-shell {
+  scrollbar-gutter: stable;
+}
+
+.api-explorer-section-title {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-2);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.api-explorer-key-section,
+.api-explorer-docs-link {
+  border: 1px solid var(--bg-3);
+  border-radius: 8px;
+  background: var(--bg-0);
+}
+
+.api-explorer-key-section {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+}
+
+.api-explorer-key-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.api-explorer-docs-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  background: var(--bg-1);
+  color: var(--text-2);
+  font-size: 12px;
+}
+
 .api-explorer-browser {
   display: grid;
-  grid-template-columns: minmax(210px, 260px) minmax(0, 1fr);
-  gap: 10px;
-  min-height: 260px;
+  grid-template-columns: minmax(170px, 210px) minmax(0, 1fr);
+  gap: 8px;
+  min-height: 190px;
 }
 
 .api-explorer-category-rail,
@@ -3099,22 +3144,22 @@ mark.msg-search-highlight {
 .api-explorer-category-rail {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 6px;
-  max-height: 430px;
+  gap: 3px;
+  padding: 5px;
+  max-height: 300px;
   overflow-y: auto;
 }
 
 .api-explorer-category-btn {
   width: 100%;
-  min-height: 58px;
+  min-height: 40px;
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
-  padding: 8px;
+  gap: 6px;
+  padding: 6px 7px;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: 6px;
   background: transparent;
   color: var(--text-1);
   text-align: left;
@@ -3128,12 +3173,12 @@ mark.msg-search-highlight {
 }
 
 .api-explorer-category-btn.is-active {
-  box-shadow: inset 3px 0 0 var(--accent);
+  box-shadow: inset 2px 0 0 var(--accent);
 }
 
 .api-explorer-category-btn > i {
   color: var(--text-2);
-  font-size: 16px;
+  font-size: 14px;
   text-align: center;
 }
 
@@ -3153,19 +3198,20 @@ mark.msg-search-highlight {
 }
 
 .api-explorer-category-copy > span {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 650;
 }
 
 .api-explorer-category-copy > small {
+  display: none;
   color: var(--text-2);
   font-size: 10px;
   line-height: 1.25;
 }
 
 .api-explorer-category-count {
-  min-width: 24px;
-  padding: 2px 6px;
+  min-width: 22px;
+  padding: 1px 6px;
   border-radius: 999px;
   background: var(--bg-3);
   color: var(--text-2);
@@ -3176,21 +3222,21 @@ mark.msg-search-highlight {
 .api-explorer-endpoint-panel {
   display: flex;
   flex-direction: column;
-  padding: 8px;
+  padding: 7px;
 }
 
 .api-explorer-toolbar {
   display: flex;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .api-explorer-search {
   width: 100%;
-  min-height: 34px;
-  padding: 7px 10px;
+  min-height: 32px;
+  padding: 6px 9px;
   border: 1px solid var(--bg-3);
-  border-radius: 7px;
+  border-radius: 6px;
   background: var(--bg-1);
   color: var(--text-1);
   font-size: 12px;
@@ -3203,12 +3249,12 @@ mark.msg-search-highlight {
 .api-explorer-selected-summary {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 34px;
-  padding: 6px 8px;
-  margin-bottom: 8px;
+  gap: 6px;
+  min-height: 30px;
+  padding: 5px 7px;
+  margin-bottom: 6px;
   border: 1px solid var(--bg-3);
-  border-radius: 7px;
+  border-radius: 6px;
   background: var(--bg-1);
   min-width: 0;
 }
@@ -3218,8 +3264,8 @@ mark.msg-search-highlight {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 48px;
-  padding: 2px 7px;
+  min-width: 44px;
+  padding: 2px 6px;
   border: 1px solid;
   border-radius: 5px;
   font-size: 10px;
@@ -3229,7 +3275,7 @@ mark.msg-search-highlight {
 .api-explorer-selected-path {
   min-width: 0;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
-  font-size: 12px;
+  font-size: 11px;
   color: var(--text-1);
 }
 
@@ -3243,21 +3289,21 @@ mark.msg-search-highlight {
 .api-explorer-endpoint-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  max-height: 330px;
+  gap: 5px;
+  max-height: 220px;
   overflow-y: auto;
   padding-right: 2px;
 }
 
 .api-explorer-endpoint-card {
   min-width: 0;
-  min-height: 96px;
+  min-height: 62px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 9px;
+  gap: 4px;
+  padding: 7px 8px;
   border: 1px solid var(--bg-3);
-  border-radius: 7px;
+  border-radius: 6px;
   background: var(--bg-1);
   color: var(--text-1);
   text-align: left;
@@ -3274,14 +3320,14 @@ mark.msg-search-highlight {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 
 .api-explorer-endpoint-label {
   min-width: 0;
   color: var(--text-1);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 650;
 }
 
@@ -3289,11 +3335,48 @@ mark.msg-search-highlight {
   display: block;
   min-width: 0;
   color: var(--text-2);
-  font-size: 11px;
+  font-size: 10px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   background: transparent;
+}
+
+.api-explorer-request-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+}
+
+.api-explorer-request-col,
+.api-explorer-response-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--bg-3);
+  border-radius: 8px;
+  background: var(--bg-1);
+}
+
+.api-explorer-path-params {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.api-explorer-send-btn {
+  width: 100%;
+}
+
+.api-explorer-response-col pre,
+.api-explorer-request-col textarea {
+  min-width: 0 !important;
+}
+
+.api-explorer-response-col pre {
+  margin-bottom: 0;
 }
 
 .api-explorer-empty {
@@ -3307,8 +3390,22 @@ mark.msg-search-highlight {
 }
 
 @media (max-width: 760px) {
+  .api-explorer-key-section {
+    grid-template-columns: 1fr;
+  }
+
+  .api-explorer-key-row,
+  .api-explorer-docs-link {
+    flex-wrap: wrap;
+  }
+
+  .api-explorer-key-row input {
+    flex-basis: 100%;
+  }
+
   .api-explorer-browser {
     grid-template-columns: 1fr;
+    min-height: 0;
   }
 
   .api-explorer-category-rail {
@@ -3318,20 +3415,30 @@ mark.msg-search-highlight {
   }
 
   .api-explorer-category-btn {
-    min-width: 220px;
+    min-width: 150px;
   }
 
   .api-explorer-endpoint-list {
     grid-template-columns: 1fr;
+    max-height: 235px;
   }
 
   .api-explorer-selected-summary {
-    align-items: flex-start;
-    flex-direction: column;
+    align-items: center;
+    flex-direction: row;
   }
 
   .api-explorer-selected-group {
-    flex-shrink: 1;
+    display: none;
+  }
+
+  .api-explorer-request-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .api-explorer-category-copy > small,
+  .api-explorer-endpoint-group {
+    display: none;
   }
 }
 
