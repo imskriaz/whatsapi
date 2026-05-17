@@ -1,5 +1,16 @@
 # WhatsApi Rewrite Log
 
+## 2026-05-17 - Session label audit and API selector cleanup
+
+- changed the My Links table to show the WhatsApp phone label for session links, falling back to the raw session id only when no phone is known
+- removed the remaining API Selector category rail code and CSS so the modal uses only the group dropdown plus search
+- cache-busted the dashboard and standalone Automation assets touched by the session-label audit
+- validation:
+  - `node --check dashboard/app-auth.js`
+  - `node --check dashboard/app-overlays.js`
+  - `npm test`
+  - Playwright rendered check: API Explorer defaults to `POST /api/send`, selected endpoint row opens the selector modal, and the selector has no category rail
+
 ## 2026-05-17 - API selector simplification and session label audit
 
 - fixed the standalone Automation builder header to display the WhatsApp phone number instead of the raw session id, with the session id only as a fallback

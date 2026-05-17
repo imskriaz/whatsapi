@@ -3133,7 +3133,6 @@ mark.msg-search-highlight {
   min-height: 300px;
 }
 
-.api-explorer-category-rail,
 .api-explorer-endpoint-panel {
   min-width: 0;
   border: 1px solid var(--bg-3);
@@ -3141,82 +3140,11 @@ mark.msg-search-highlight {
   background: var(--bg-0);
 }
 
-.api-explorer-category-rail {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 5px;
-  max-height: 300px;
-  overflow-y: auto;
-}
-
-.api-explorer-category-btn {
-  width: 100%;
-  min-height: 40px;
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 7px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-1);
-  text-align: left;
-  cursor: pointer;
-}
-
-.api-explorer-category-btn:hover,
-.api-explorer-category-btn.is-active {
-  background: var(--hover-overlay);
-  border-color: var(--bg-4);
-}
-
-.api-explorer-category-btn.is-active {
-  box-shadow: inset 2px 0 0 var(--accent);
-}
-
-.api-explorer-category-btn > i {
-  color: var(--text-2);
-  font-size: 14px;
-  text-align: center;
-}
-
-.api-explorer-category-copy {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.api-explorer-category-copy > span,
 .api-explorer-endpoint-label,
 .api-explorer-selected-path {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.api-explorer-category-copy > span {
-  font-size: 11px;
-  font-weight: 650;
-}
-
-.api-explorer-category-copy > small {
-  display: none;
-  color: var(--text-2);
-  font-size: 10px;
-  line-height: 1.25;
-}
-
-.api-explorer-category-count {
-  min-width: 22px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--bg-3);
-  color: var(--text-2);
-  font-size: 10px;
-  text-align: center;
 }
 
 .api-explorer-endpoint-panel {
@@ -3589,42 +3517,8 @@ mark.msg-search-highlight {
 
   .api-explorer-browser {
     grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     min-height: 430px;
-  }
-
-  .api-explorer-category-rail {
-    max-height: none;
-    min-height: 58px;
-    flex-direction: row;
-    overflow-x: auto;
-  }
-
-  .api-explorer-category-btn {
-    flex: 1 0 calc((100% - 8px) / 3);
-    min-width: 108px;
-    min-height: 56px;
-    grid-template-columns: 14px minmax(0, 1fr) auto;
-    gap: 4px;
-    padding: 6px;
-    align-items: flex-start;
-  }
-
-  .api-explorer-category-btn > i {
-    font-size: 12px;
-  }
-
-  .api-explorer-category-count {
-    min-width: 20px;
-    padding: 1px 5px;
-  }
-
-  .api-explorer-category-copy > span {
-    line-height: 1.2;
-    white-space: normal;
-    overflow: visible;
-    overflow-wrap: anywhere;
-    text-overflow: clip;
   }
 
   .api-explorer-endpoint-list {
@@ -3672,7 +3566,6 @@ mark.msg-search-highlight {
     grid-template-columns: 1fr;
   }
 
-  .api-explorer-category-copy > small,
   .api-explorer-endpoint-group {
     display: none;
   }

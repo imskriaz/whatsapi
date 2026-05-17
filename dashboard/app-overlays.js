@@ -1303,7 +1303,6 @@ async function buildApiExplorer(bodyEl, prefill = null) {
   }
   bodyEl.innerHTML = '';
   const explorerEndpoints = catalog.endpoints;
-  const explorerCategories = catalog.categories;
 
   // â”€â”€ API Key section â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const keySection = document.createElement('div');
@@ -1426,9 +1425,6 @@ async function buildApiExplorer(bodyEl, prefill = null) {
   const browserWrap = document.createElement('div');
   browserWrap.className = 'api-explorer-browser';
 
-  const categoryRail = document.createElement('div');
-  categoryRail.className = 'api-explorer-category-rail';
-
   const endpointPanel = document.createElement('div');
   endpointPanel.className = 'api-explorer-endpoint-panel';
 
@@ -1457,16 +1453,7 @@ async function buildApiExplorer(bodyEl, prefill = null) {
   endpointPanel.appendChild(endpointList);
   browserWrap.appendChild(endpointPanel);
 
-  const categoryStats = explorerCategories
-    .map((cat) => ({
-      ...cat,
-      count: explorerEndpoints.filter((ep) => ep.__categoryId === cat.id).length,
-      groupsText: cat.groups.filter((group) => explorerEndpoints.some((ep) => ep.group === group)).join(', '),
-    }))
-    .filter((cat) => cat.count > 0);
   const sendDefaultIndex = explorerEndpoints.findIndex((ep) => ep.method === 'POST' && normalizeApiExplorerPath(ep.path) === '/send');
-  const firstCategoryId = explorerEndpoints[sendDefaultIndex >= 0 ? sendDefaultIndex : 0]?.__categoryId || categoryStats[0]?.id || 'start';
-  let activeCategoryId = firstCategoryId;
   let activeGroupFilter = '';
   let selectorOverlayClose = null;
 
@@ -1494,28 +1481,6 @@ async function buildApiExplorer(bodyEl, prefill = null) {
       `<span class="api-explorer-method" style="color:${color};border-color:${color}55;background:${color}18;">${escapeHtml(ep.method)}</span>` +
       `<span class="api-explorer-selected-path">${escapeHtml(ep.path)}</span>` +
       `<span class="api-explorer-selected-group">${escapeHtml(ep.__categoryLabel)} / ${escapeHtml(ep.group)}</span>`;
-  }
-
-  function renderCategoryRail() {
-    categoryRail.innerHTML = '';
-    categoryStats.forEach((cat) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'api-explorer-category-btn' + (cat.id === activeCategoryId ? ' is-active' : '');
-      btn.innerHTML =
-        `<i class="bi ${escapeHtml(cat.icon)}"></i>` +
-        `<span class="api-explorer-category-copy"><span>${escapeHtml(cat.label)}</span><small>${escapeHtml(cat.description)}</small></span>` +
-        `<span class="api-explorer-category-count">${cat.count}</span>`;
-      btn.title = cat.groupsText || cat.label;
-      btn.onclick = () => {
-        activeCategoryId = cat.id;
-        activeGroupFilter = '';
-        renderCategoryRail();
-        renderGroupSelect();
-        renderEndpointList();
-      };
-      categoryRail.appendChild(btn);
-    });
   }
 
   function getGroupsForActiveCategory() {
@@ -1588,7 +1553,6 @@ async function buildApiExplorer(bodyEl, prefill = null) {
   function activateEndpoint(index) {
     if (!explorerEndpoints[index]) return;
     endpointSel.value = String(index);
-    activeCategoryId = explorerEndpoints[index].__categoryId || activeCategoryId;
     activeGroupFilter = explorerEndpoints[index].group || '';
     renderGroupSelect();
     renderEndpointList();
@@ -1992,7 +1956,6 @@ async function buildApiExplorer(bodyEl, prefill = null) {
   endpointSel.addEventListener('change', () => {
     const ep = explorerEndpoints[getActiveEndpointIndex()];
     if (ep) {
-      activeCategoryId = ep.__categoryId || activeCategoryId;
       activeGroupFilter = ep.group || '';
     }
     renderGroupSelect();

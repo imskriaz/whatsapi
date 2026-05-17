@@ -1399,7 +1399,10 @@ function openUserSettingsOverlay(options = {}) {
             ? new Date(link.expires_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
             : 'Never';
           const typeText = link.type === 'user' ? 'User Link' : 'Session Link';
-          const sessionText = link.session_id ? `<div style="font-size:11px;color:var(--text-2);margin-top:1px;">${escapeHtml(link.session_id)}</div>` : '';
+          const linkSessionLabel = link.session_id && typeof getSessionPhoneFirstLabel === 'function'
+            ? (getSessionPhoneFirstLabel(link.session_id) || link.session_id)
+            : link.session_id;
+          const sessionText = linkSessionLabel ? `<div style="font-size:11px;color:var(--text-2);margin-top:1px;">${escapeHtml(linkSessionLabel)}</div>` : '';
           tr.innerHTML = `
             <td style="padding:8px 8px;color:var(--text-1);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(link.label || '-')}${sessionText}</td>
             <td style="padding:8px 8px;color:var(--text-2);">${typeText}</td>
