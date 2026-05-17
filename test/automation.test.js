@@ -1142,7 +1142,7 @@ function createUiPurgeFixtureDb() {
     assert.ok(fields.includes('promptChars'));
   });
 
-  await runTest('automation AI module dry run skips API key and exposes prompt preview', async () => {
+  await runTest('automation AI dry run previews module and promptless generate without provider key', async () => {
     const definition = automationRoutes._test.normalizeFlowDefinition({
       nodes: [
         { id: 'incoming', type: 'trigger_incoming_message', data: { label: 'Incoming' } },
@@ -1169,6 +1169,22 @@ function createUiPurgeFixtureDb() {
       assert.match(result.producedOutputs.aiPrompt, /Preview request/);
       assert.strictEqual(result.producedOutputs.aiPreview.responseFormat, 'json');
       assert.ok(!result.producedOutputs.error);
+
+      const generateResult = await runtime.executeAutomationNode({
+        id: 'ai',
+        type: 'action_ai_generate',
+        data: {
+          label: 'AI',
+          aiDryRun: 'true',
+          task: 'Classify request',
+          schema: 'route:string\ntype:string',
+          text: '{text}',
+        },
+      }, { text: 'Need membership help' }, {});
+      assert.strictEqual(generateResult.pass, true);
+      assert.strictEqual(generateResult.producedOutputs.aiDryRun, true);
+      assert.match(generateResult.producedOutputs.aiPreview.prompt, /Need membership help/);
+      assert.ok(generateResult.stages.some((stage) => stage.stage === 'prepare_ai_request' && stage.status === 'skipped'));
     });
   });
 
