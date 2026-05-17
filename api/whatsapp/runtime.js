@@ -1269,8 +1269,8 @@ const AUTOMATION_PENDING_TOPIC_STOPWORDS = new Set([
 
 const AUTOMATION_PENDING_EXPLICIT_NEW_TOPIC_RE = /\b(?:forget|ignore|cancel|clear|start\s+over|new\s+(?:request|topic|question)|different\s+(?:request|topic|question)|another\s+(?:thing|request|topic|question)|unrelated|not\s+that|instead)\b/i;
 const AUTOMATION_PENDING_STANDALONE_INTENT_RE = /\b(?:apply|book|buy|cancel|change|create|donor|event|explain|find|job|join|membership|price|register|search|service|tell|update|what|when|where|why|how)\b/i;
-const AUTOMATION_AI_GENERATE_ACTIONS = new Set(['action_ai_generate', 'action_ai']);
-const AUTOMATION_PENDING_COMPLETION_SKIP_ACTIONS = new Set(['action_ai_generate', 'action_ai', 'action_ai_classify', 'action_delay', 'action_presence', 'action_contact_lookup']);
+const AUTOMATION_AI_GENERATE_ACTIONS = new Set(['action_ai_generate', 'action_ai', 'action_ai_module']);
+const AUTOMATION_PENDING_COMPLETION_SKIP_ACTIONS = new Set(['action_ai_generate', 'action_ai', 'action_ai_module', 'action_ai_classify', 'action_delay', 'action_presence', 'action_contact_lookup']);
 
 function automationTopicTokens(...values) {
   const tokens = new Set();
@@ -1652,7 +1652,16 @@ function automationFirstObject(value) {
 }
 
 const AUTOMATION_AI_BASE_OUTPUT_FIELDS = ['aiText', 'responseText', 'responseJson', 'responseData', 'responseFirst', 'aiType', 'result', 'error'];
-const AUTOMATION_AI_RESERVED_OUTPUT_FIELDS = new Set(AUTOMATION_AI_BASE_OUTPUT_FIELDS);
+const AUTOMATION_AI_MODULE_OUTPUT_FIELDS = [
+  ...AUTOMATION_AI_BASE_OUTPUT_FIELDS,
+  'aiModule',
+  'aiTools',
+  'compactContext',
+  'memorySummary',
+  'transformedText',
+  'promptChars',
+];
+const AUTOMATION_AI_RESERVED_OUTPUT_FIELDS = new Set(AUTOMATION_AI_MODULE_OUTPUT_FIELDS);
 const AUTOMATION_AI_AUTO_OUTPUT_RESERVED_FIELDS = new Set([
   ...AUTOMATION_AI_BASE_OUTPUT_FIELDS,
   'chatId',
@@ -1877,6 +1886,227 @@ function normalizeAutomationAiResponseFormat(value, prompt = '') {
   const format = trimAutomationText(value || '').toLowerCase();
   if (format === 'json' || format === 'text') return format;
   return /\bjson\b/i.test(trimAutomationText(prompt)) ? 'json' : 'text';
+}
+
+function automationParseMaybeJson(value, fallback = null) {
+  if (value == null || value === '') return fallback;
+  if (typeof value === 'object') return value;
+  const text = trimAutomationText(value);
+  if (!text) return fallback;
+  if ((text.startsWith('{') && text.endsWith('}')) || (text.startsWith('[') && text.endsWith(']'))) {
+    try {
+      return JSON.parse(text);
+    } catch {}
+  }
+  return fallback;
+}
+
+function automationAiToolNames(value = '') {
+  const defaults = ['context', 'compact', 'memory', 'transform', 'schema'];
+  const parsed = automationParseMaybeJson(value, null);
+  const raw = Array.isArray(parsed) ? parsed : String(value || defaults.join(',')).split(/[\s,|]+/);
+  const names = raw.map((item) => trimAutomationText(item).toLowerCase().replace(/[\s-]+/g, '_')).filter(Boolean);
+  return [...new Set(names.length ? names : defaults)];
+}
+
+function automationAiModuleMode(value = '') {
+  const mode = trimAutomationText(value || 'understand').toLowerCase().replace(/[\s-]+/g, '_');
+  const aliases = {
+    classify: 'understand',
+    classification: 'understand',
+    extract: 'extract',
+    extraction: 'extract',
+    route: 'route',
+    routing: 'route',
+    reply: 'reply',
+    transform: 'transform',
+    translate: 'transform',
+    summarize: 'summarize',
+    summary: 'summarize',
+  };
+  return aliases[mode] || mode || 'understand';
+}
+
+function automationAiDefaultTask(mode = '') {
+  const normalized = automationAiModuleMode(mode);
+  const tasks = {
+    understand: 'Understand the WhatsApp message, classify intent, route it, identify missing fields, and draft a concise reply when needed.',
+    extract: 'Extract the requested structured fields from the WhatsApp message and context.',
+    route: 'Choose the best route/type for the WhatsApp automation flow and explain only through structured fields.',
+    reply: 'Write a concise WhatsApp reply using the context and memory.',
+    transform: 'Transform the input text according to the transform rules.',
+    summarize: 'Summarize the relevant context for the next automation step.',
+  };
+  return tasks[normalized] || tasks.understand;
+}
+
+function automationAiCompactPrimitive(value, maxString = 700) {
+  if (typeof value !== 'string') return value;
+  const text = value.replace(/\s+/g, ' ').trim();
+  if (text.length <= maxString) return text;
+  return `${text.slice(0, maxString)}... [truncated ${text.length - maxString} chars]`;
+}
+
+function automationAiCompactValue(value, options = {}, depth = 0) {
+  const maxDepth = Math.min(Math.max(Number(options.maxDepth || 4) || 4, 1), 8);
+  const maxKeys = Math.min(Math.max(Number(options.maxKeys || 24) || 24, 4), 80);
+  const maxItems = Math.min(Math.max(Number(options.maxItems || 8) || 8, 1), 40);
+  const maxString = Math.min(Math.max(Number(options.maxString || 700) || 700, 80), 3000);
+  if (value == null || typeof value !== 'object') return automationAiCompactPrimitive(value, maxString);
+  if (Buffer.isBuffer(value)) return `[buffer ${value.length} bytes]`;
+  if (value instanceof Uint8Array) return `[bytes ${value.length}]`;
+  if (depth >= maxDepth) return Array.isArray(value) ? `[array ${value.length}]` : '[object]';
+  if (Array.isArray(value)) {
+    const out = value.slice(0, maxItems).map((item) => automationAiCompactValue(item, options, depth + 1));
+    if (value.length > maxItems) out.push(`[${value.length - maxItems} more]`);
+    return out;
+  }
+  const skip = new Set(['rawMessage', 'rawUpdate', 'rawDelete', 'rawReaction', 'rawReceipt', 'rawContact', 'rawChat', 'rawPresence', 'rawGroup', 'rawGroupParticipants', 'rawJoinRequest', 'rawCommunity', 'rawCall', 'rawLabel', 'rawAssociation', 'rawMapping', 'rawHistory', 'rawConnection', 'rawBlocklist', 'rawNewsletter', 'nodes']);
+  const out = {};
+  const entries = Object.entries(value).filter(([key]) => !skip.has(key));
+  for (const [key, childValue] of entries.slice(0, maxKeys)) {
+    out[key] = automationAiCompactValue(childValue, options, depth + 1);
+  }
+  if (entries.length > maxKeys) out.__truncatedKeys = entries.length - maxKeys;
+  return out;
+}
+
+function automationAiApplyTextTransforms(text = '', transform = '') {
+  let value = trimAutomationText(text);
+  const parsed = automationParseMaybeJson(transform, null);
+  const rawRules = Array.isArray(parsed)
+    ? parsed
+    : String(transform || 'trim,normalize_whitespace').split(/[\r\n,|]+/);
+  const rules = rawRules.map((item) => trimAutomationText(item).toLowerCase().replace(/[\s-]+/g, '_')).filter(Boolean);
+  const applied = [];
+  for (const rule of rules) {
+    if (rule === 'trim') {
+      value = value.trim();
+      applied.push(rule);
+    } else if (rule === 'normalize_whitespace' || rule === 'compact_whitespace') {
+      value = value.replace(/\s+/g, ' ').trim();
+      applied.push('normalize_whitespace');
+    } else if (rule === 'lowercase') {
+      value = value.toLowerCase();
+      applied.push(rule);
+    } else if (rule === 'uppercase') {
+      value = value.toUpperCase();
+      applied.push(rule);
+    } else if (rule === 'strip_urls') {
+      value = value.replace(/https?:\/\/\S+/gi, '').replace(/\s+/g, ' ').trim();
+      applied.push(rule);
+    }
+  }
+  return { text: value, applied };
+}
+
+function automationAiJsonSchemaFromFields(fields = '') {
+  const parsed = automationParseMaybeJson(fields, null);
+  if (parsed && typeof parsed === 'object') return parsed;
+  const properties = {};
+  String(fields || '')
+    .split(/\r?\n|,/)
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('#'))
+    .forEach((line) => {
+      const [rawName, rawType] = line.split(':');
+      const name = automationSafeOutputKey(rawName);
+      if (!name) return;
+      const type = trimAutomationText(rawType || 'string').toLowerCase();
+      properties[name] = ['string', 'number', 'boolean', 'object', 'array'].includes(type) ? type : 'string';
+    });
+  return Object.keys(properties).length ? { type: 'object', properties } : null;
+}
+
+function automationAiStringify(value) {
+  if (typeof value === 'string') return value;
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return trimAutomationText(value);
+  }
+}
+
+function buildAutomationAiModuleRequest(context = {}, nodeData = {}) {
+  const tools = automationAiToolNames(context.aiTools || context.tools || nodeData.aiTools || nodeData.tools);
+  const mode = automationAiModuleMode(context.aiMode || context.mode || nodeData.aiMode || nodeData.mode);
+  const sourceText = trimAutomationText(context.text || context.message || context.caption || context.value || '');
+  const transformed = tools.includes('transform')
+    ? automationAiApplyTextTransforms(sourceText, context.transform || nodeData.transform)
+    : { text: sourceText, applied: [] };
+  const explicitContext = automationParseMaybeJson(context.context || nodeData.context, context.context || nodeData.context || null);
+  const contextSnapshot = tools.includes('context')
+    ? automationAiCompactValue(explicitContext || {
+      text: transformed.text || sourceText,
+      chatId: context.chatId,
+      sender: context.sender,
+      senderDirectJid: context.senderDirectJid,
+      phone: context.phone,
+      isGroup: context.isGroup,
+      mediaType: context.mediaType,
+      type: context.type,
+      pendingData: context.pendingData,
+      pendingType: context.pendingType,
+      pendingRoute: context.pendingRoute,
+      pendingMissing: context.pendingMissing,
+      pendingText: context.pendingText,
+      flowVariables: context.flowVariables,
+    })
+    : {};
+  const rawMemory = context.memory || nodeData.memory || context.pendingContext || null;
+  const memorySummary = tools.includes('memory')
+    ? automationAiCompactValue(rawMemory || {
+      pendingContext: context.pendingContext,
+      pendingContexts: context.pendingContexts,
+      pendingData: context.pendingData,
+      pendingType: context.pendingType,
+      pendingRoute: context.pendingRoute,
+      pendingMissing: context.pendingMissing,
+      pendingText: context.pendingText,
+    })
+    : null;
+  const schema = tools.includes('schema')
+    ? (automationParseMaybeJson(context.schema || nodeData.schema, null)
+      || automationAiJsonSchemaFromFields(context.outputFields || nodeData.outputFields || ''))
+    : null;
+  const task = trimAutomationText(context.task || nodeData.task || automationAiDefaultTask(mode));
+  const payload = {
+    mode,
+    task,
+    input: transformed.text || sourceText,
+    ...(Object.keys(contextSnapshot || {}).length ? { context: contextSnapshot } : {}),
+    ...(memorySummary ? { memory: memorySummary } : {}),
+    ...(schema ? { schema } : {}),
+  };
+  const sections = [
+    'Use the JSON tool payload below. Return only the final answer.',
+    'Do not ask for route/type/service choices unless the schema explicitly asks for them.',
+    aiConfigLineForModule(context, nodeData),
+    automationAiStringify(payload),
+  ].filter(Boolean);
+  const prompt = sections.join('\n\n');
+  return {
+    prompt,
+    system: 'You are the WhatsApi AI module. Use the provided tool payload and return concise automation-ready output.',
+    responseFormat: schema ? 'json' : normalizeAutomationAiResponseFormat(context.responseFormat || nodeData.responseFormat, prompt),
+    module: {
+      mode,
+      task,
+      tools,
+      transform: transformed.applied,
+      promptChars: prompt.length,
+      hasSchema: !!schema,
+    },
+    compactContext: contextSnapshot,
+    memorySummary,
+    transformedText: transformed.text,
+  };
+}
+
+function aiConfigLineForModule(context = {}, nodeData = {}) {
+  const responseFormat = trimAutomationText(context.responseFormat || nodeData.responseFormat);
+  if (responseFormat === 'text') return 'Output format: plain text.';
+  return 'Output format: JSON object when possible.';
 }
 
 async function runAutomationAiText({ provider = 'openai', apiKey, accountId = '', model, system, user, responseJson = false, maxTokens, temperature }) {
@@ -10609,6 +10839,10 @@ class SessionRuntime {
     return normalizeAutomationBloodAiResponse(normalizeAutomationProfessionalAiResponse(responseJson, context), context);
   }
 
+  buildAutomationAiModuleRequest(context = {}, nodeData = {}) {
+    return buildAutomationAiModuleRequest(context, nodeData);
+  }
+
   getAutomationAiConfig(context = {}) {
     const provider = normalizeAutomationAiProvider(context.aiProvider || context.provider || 'openai');
     const providerConfig = AUTOMATION_AI_PROVIDER_CONFIG[provider] || AUTOMATION_AI_PROVIDER_CONFIG.openai;
@@ -12130,9 +12364,16 @@ class SessionRuntime {
     }
 
     if (AUTOMATION_AI_GENERATE_ACTIONS.has(type)) {
-      const prompt = trimAutomationText(context.prompt);
+      const structuredModuleRequested = type === 'action_ai_module'
+        || (!trimAutomationText(context.prompt) && ['task', 'schema', 'memory', 'transform', 'aiTools', 'tools', 'mode', 'aiMode', 'text', 'value']
+          .some((key) => trimAutomationText(context[key] ?? nodeData[key])));
+      const moduleRequest = structuredModuleRequested
+        ? this.buildAutomationAiModuleRequest(context, nodeData)
+        : null;
+      const prompt = trimAutomationText(moduleRequest?.prompt || context.prompt);
       if (!prompt) return done({ error: 'prompt is required' }, false, 'missing prompt');
       delete context.context;
+      if (moduleRequest?.responseFormat) context.responseFormat = moduleRequest.responseFormat;
       const aiConfig = this.getAutomationAiConfig(context);
       if (!aiConfig.apiKey) {
         return done({ error: `${aiConfig.providerLabel} API key is not configured` }, false, 'AI key not configured');
@@ -12142,6 +12383,9 @@ class SessionRuntime {
       }
       const aiStages = [
         { stage: 'resolve_input', status: 'ok', detail: `provider ${aiConfig.providerLabel}; model ${aiConfig.model}; prompt ${prompt.length} chars; max ${aiConfig.maxTokens} output tokens` },
+        ...(moduleRequest ? [
+          { stage: 'ai_module_tools', status: 'ok', detail: `tools ${moduleRequest.module.tools.join(', ')}; mode ${moduleRequest.module.mode}; ${moduleRequest.module.transform.length} transform(s)` },
+        ] : []),
         { stage: 'prepare_ai_request', status: 'ok', detail: `response ${aiConfig.responseFormat}; temperature ${aiConfig.temperature}` },
       ];
       let aiText = '';
@@ -12152,8 +12396,8 @@ class SessionRuntime {
           accountId: aiConfig.accountId,
           model: aiConfig.model,
           system: aiConfig.responseFormat === 'json'
-            ? 'Return valid JSON only. The whole response must be one JSON object matching the user schema. No markdown or prose.'
-            : 'You are a concise WhatsApp automation assistant. Follow the user prompt exactly.',
+            ? (moduleRequest?.system || 'Return valid JSON only. The whole response must be one JSON object matching the user schema. No markdown or prose.')
+            : (moduleRequest?.system || 'You are a concise WhatsApp automation assistant. Follow the user prompt exactly.'),
           user: prompt,
           responseJson: aiConfig.responseFormat === 'json',
           maxTokens: aiConfig.maxTokens,
@@ -12191,6 +12435,14 @@ class SessionRuntime {
         responseData,
         responseFirst,
         aiType,
+        ...(moduleRequest ? {
+          aiModule: moduleRequest.module,
+          aiTools: moduleRequest.module.tools,
+          compactContext: moduleRequest.compactContext,
+          memorySummary: moduleRequest.memorySummary,
+          transformedText: moduleRequest.transformedText,
+          promptChars: moduleRequest.module.promptChars,
+        } : {}),
         ...genericOutputs,
         result: aiText,
       }, true, aiType ? `AI generated ${aiType}` : 'AI generated response', aiStages);

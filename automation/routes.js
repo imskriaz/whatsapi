@@ -44,7 +44,7 @@ function normalizeAutomationNodeData(node = {}) {
   if (['action_ai_generate', 'action_ai'].includes(node?.type)) {
     delete data.context;
   }
-  if (['action_ai_generate', 'action_ai', 'action_ai_reply', 'action_ai_classify'].includes(node?.type)) {
+  if (['action_ai_generate', 'action_ai', 'action_ai_module', 'action_ai_reply', 'action_ai_classify'].includes(node?.type)) {
     if (!String(data.apiKey || '').trim()) {
       data.apiKey = String(data.openAiApiKey || data.aiApiKey || '').trim();
     }
@@ -123,6 +123,7 @@ function normalizeAutomationResponsePath(value) {
 }
 
 const AUTOMATION_AI_BASE_OUTPUTS = ['aiText', 'responseText', 'responseJson', 'responseData', 'responseFirst', 'aiType', 'result', 'error'];
+const AUTOMATION_AI_MODULE_OUTPUTS = [...AUTOMATION_AI_BASE_OUTPUTS, 'aiModule', 'aiTools', 'compactContext', 'memorySummary', 'transformedText', 'promptChars'];
 const AUTOMATION_SEND_OUTPUTS = ['result', 'error', 'sentMessageId', 'sentMessageIds', 'sentCount', 'chatIds'];
 const AUTOMATION_SEND_ACTION_CONTENT_TYPES = new Map([
   ['action_send', ''],
@@ -257,8 +258,8 @@ function parseAutomationOutputFields(text = '') {
     .filter(Boolean);
 }
 
-function automationAiOutputFields(nodeData = {}) {
-  return [...new Set([...AUTOMATION_AI_BASE_OUTPUTS, ...parseAutomationOutputFields(nodeData?.outputFields || nodeData?.outputs)])];
+function automationAiOutputFields(nodeData = {}, baseOutputs = AUTOMATION_AI_BASE_OUTPUTS) {
+  return [...new Set([...baseOutputs, ...parseAutomationOutputFields(nodeData?.outputFields || nodeData?.outputs)])];
 }
 
 function filterJsonRulesToLogicBlocks(matchRules = '') {
@@ -633,6 +634,7 @@ function flowNodeFields(nodeType, nodeData = null) {
     action_clear_pending_context: ['result', 'error', 'cleared', 'clearedCount', 'flowId', 'clearMode', 'contextKey', 'chatId', 'senderKey'],
     action_ai_generate: AUTOMATION_AI_BASE_OUTPUTS,
     action_ai: AUTOMATION_AI_BASE_OUTPUTS,
+    action_ai_module: AUTOMATION_AI_MODULE_OUTPUTS,
     action_ai_reply: ['result', 'error', 'aiText', 'sentMessageId', 'sentMessageIds', 'sentCount', 'chatIds'],
     action_chat: ['result', 'error'],
     action_presence: ['result', 'error', 'presenceAction', 'chatId'],
@@ -653,6 +655,7 @@ function flowNodeFields(nodeType, nodeData = null) {
   if (nodeType === 'condition_logic') {
     return ['matched', 'blocks', 'rules', 'result'];
   }
+  if (nodeType === 'action_ai_module') return automationAiOutputFields(nodeData, AUTOMATION_AI_MODULE_OUTPUTS);
   if (nodeType === 'action_ai_generate' || nodeType === 'action_ai' || nodeType === 'action_ai_classify') return automationAiOutputFields(nodeData);
   if (nodeType === 'action_send' || nodeType === 'action_send_media' || nodeType === 'action_send_content') {
     return AUTOMATION_SEND_OUTPUTS;
@@ -971,7 +974,7 @@ function validateAutomationDefinition(definition) {
     if ((type === 'action_send_message' || type === 'action_ai_reply') && !hasFlowValue(data, available, 'message', 'text', 'value')) {
       errors.push(`${label} needs message content or upstream text.`);
     }
-    if (['action_ai_generate', 'action_ai', 'action_ai_reply', 'action_ai_classify'].includes(type) && !hasFlowValue(data, available, 'apiKey', 'openAiApiKey', 'aiApiKey')) {
+    if (['action_ai_generate', 'action_ai', 'action_ai_module', 'action_ai_reply', 'action_ai_classify'].includes(type) && !hasFlowValue(data, available, 'apiKey', 'openAiApiKey', 'aiApiKey')) {
       errors.push(`${label} needs an AI API key.`);
     }
     if (type === 'action_send' || type === 'action_send_content') {
@@ -1017,9 +1020,16 @@ function validateAutomationDefinition(definition) {
       if (!hasFlowValue(data, available, 'url', 'value')) errors.push(`${label} needs a media URL.`);
     }
     if (type === 'action_ai_generate' || type === 'action_ai') {
-      if (!hasFlowValue(data, available, 'prompt')) errors.push(`${label} needs a prompt.`);
+      const hasStructuredAiModule = ['task', 'schema', 'memory', 'transform', 'aiTools', 'tools', 'mode', 'aiMode', 'text', 'value']
+        .some((field) => hasFlowValue(data, available, field));
+      if (!hasFlowValue(data, available, 'prompt') && !hasStructuredAiModule) errors.push(`${label} needs a prompt or AI module task/schema.`);
     }
-    if (['action_ai_generate', 'action_ai', 'action_ai_reply', 'action_ai_classify'].includes(type) && automationAiProvider(data) === 'cloudflare' && !hasFlowValue(data, available, 'accountId', 'cloudflareAccountId')) {
+    if (type === 'action_ai_module') {
+      if (!hasFlowValue(data, available, 'task', 'schema', 'context', 'memory', 'transform', 'prompt', 'text', 'value')) {
+        errors.push(`${label} needs a task, schema, context, memory, transform, prompt, or upstream text.`);
+      }
+    }
+    if (['action_ai_generate', 'action_ai', 'action_ai_module', 'action_ai_reply', 'action_ai_classify'].includes(type) && automationAiProvider(data) === 'cloudflare' && !hasFlowValue(data, available, 'accountId', 'cloudflareAccountId')) {
       errors.push(`${label} needs Cloudflare Account ID.`);
     }
     if (type === 'action_ai_reply' && !hasFlowValue(data, available, 'prompt')) {

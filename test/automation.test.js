@@ -1073,6 +1073,77 @@ function createUiPurgeFixtureDb() {
     });
   });
 
+  await runTest('automation AI module builds compact tool payload without hand prompt', async () => {
+    await withRuntime(async (runtime) => {
+      const request = runtime.buildAutomationAiModuleRequest({
+        text: '  Need O+ blood   tomorrow in   Dhaka.  ',
+        chatId: '8801000000000@s.whatsapp.net',
+        sender: '8801999999999@s.whatsapp.net',
+        pendingContext: {
+          route: 'ask_followup',
+          type: 'blood_request',
+          responseJson: { data: { bloodGroup: 'O Positive' }, missing: { fields: ['location'], count: 1 } },
+          rawMessage: { message: 'this should not be sent to AI context' },
+        },
+        task: 'Classify and fill blood request fields.',
+        schema: '{"route":"string","type":"string","data":"object","missing":"object","reply":"string"}',
+        transform: 'trim, normalize_whitespace',
+        aiTools: 'context, compact, memory, transform, schema',
+      });
+
+      assert.ok(request.prompt.includes('"task": "Classify and fill blood request fields."'));
+      assert.ok(request.prompt.includes('"Need O+ blood tomorrow in Dhaka."'));
+      assert.strictEqual(request.responseFormat, 'json');
+      assert.strictEqual(request.module.mode, 'understand');
+      assert.deepStrictEqual(request.module.transform, ['trim', 'normalize_whitespace']);
+      assert.strictEqual(request.transformedText, 'Need O+ blood tomorrow in Dhaka.');
+      assert.ok(request.memorySummary.responseJson);
+      assert.ok(!request.prompt.includes('this should not be sent'));
+    });
+  });
+
+  await runTest('automation AI module validation accepts structured task instead of prompt', async () => {
+    const definition = automationRoutes._test.normalizeFlowDefinition({
+      nodes: [
+        { id: 'incoming', type: 'trigger_incoming_message', data: { label: 'Incoming' } },
+        {
+          id: 'understand',
+          type: 'action_ai_module',
+          data: {
+            label: 'Understand',
+            apiKey: 'test-key',
+            task: 'Classify request',
+            schema: 'route:string\ntype:string\nreply:string',
+          },
+        },
+      ],
+      edges: [{ from: 'incoming', to: 'understand' }],
+    });
+    assert.deepStrictEqual(automationRoutes._test.validateAutomationDefinition(definition), []);
+    const fields = automationRoutes._test.flowNodeFields('action_ai_module', definition.nodes[1].data);
+    assert.ok(fields.includes('aiModule'));
+    assert.ok(fields.includes('promptChars'));
+  });
+
+  await runTest('automation AI generate can use module fields when prompt is omitted', async () => {
+    await withRuntime(async (runtime) => {
+      const result = await runtime.executeAutomationNode({
+        id: 'ai',
+        type: 'action_ai_generate',
+        data: {
+          label: 'AI',
+          apiKey: '',
+          task: 'Classify request',
+          schema: 'route:string\ntype:string',
+          text: '{text}',
+        },
+      }, { text: 'Need membership help' }, {});
+      assert.strictEqual(result.pass, false);
+      assert.match(result.producedOutputs.error, /API key is not configured/);
+      assert.ok(!/prompt is required/i.test(result.resultText));
+    });
+  });
+
   await runTest('automation AI normalization repairs professional bot routing drift', async () => {
     await withRuntime(async (runtime) => {
       const donorOffer = runtime.normalizeAutomationAiResponseJson({

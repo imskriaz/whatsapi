@@ -1,5 +1,18 @@
 # WhatsApi Rewrite Log
 
+## 2026-05-17 - Automation AI module tools
+
+- added a structured `AI Module` automation node that builds AI requests from internal tools for context, auto-compaction, memory, transformation, and schema instead of requiring a large hand-written prompt
+- allowed existing AI Generate nodes to omit `prompt` when structured module fields such as task, schema, memory, transform, tools, or upstream text are provided
+- exposed AI module run details (`aiModule`, `aiTools`, `compactContext`, `memorySummary`, `transformedText`, `promptChars`) to flow outputs and saved run traces
+- validation:
+  - `node --check api/whatsapp/runtime.js`
+  - `node --check automation/routes.js`
+  - `node --check automation/app-automation.js`
+  - `node --check automation/nodes/action_ai_module.js`
+  - `node --check test/automation.test.js`
+  - `npm test`
+
 ## 2026-05-17 - Compact API Explorer UI
 
 - compacted the API Explorer catalog with smaller category and endpoint rows, reduced spacing, and denser request controls
