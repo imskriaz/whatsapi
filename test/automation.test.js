@@ -31,6 +31,7 @@ const {
   normalizeFeaturePatch,
   validateUserFeatures,
 } = require('../api/core/user-features');
+const accountRoutes = require('../api/auth/account');
 
 async function runTest(name, fn) {
   try {
@@ -150,6 +151,22 @@ function createUiPurgeFixtureDb() {
     assert.strictEqual(isWhatsappRouteAllowedWhenUiDisabled('POST', '/api/messages/scheduled/42/send-now'), true);
     assert.strictEqual(isWhatsappRouteAllowedWhenUiDisabled('POST', '/api/chats/messages'), false);
     assert.strictEqual(isWhatsappRouteAllowedWhenUiDisabled('GET', '/api/groups'), false);
+  });
+
+  await runTest('admin public runtime config exposes only non-secret keys', async () => {
+    const config = accountRoutes._test.publicRuntimeConfig({
+      PORT: '4100',
+      CORS_ORIGIN: 'https://example.test',
+      LOCAL_MEDIA: 'true',
+      MASTER_API_KEY: 'secret',
+      OPENAI_API_KEY: 'secret',
+    });
+    assert.strictEqual(config.PORT, '4100');
+    assert.strictEqual(config.CORS_ORIGIN, 'https://example.test');
+    assert.strictEqual(config.LOCAL_MEDIA, 'true');
+    assert.strictEqual(config.DELETE_CONTACTS, 'false');
+    assert.strictEqual(Object.hasOwn(config, 'MASTER_API_KEY'), false);
+    assert.strictEqual(Object.hasOwn(config, 'OPENAI_API_KEY'), false);
   });
 
   await runTest('UI-disabled purge keeps outgoing sent-message projection only', async () => {
@@ -1123,6 +1140,36 @@ function createUiPurgeFixtureDb() {
     const fields = automationRoutes._test.flowNodeFields('action_ai_module', definition.nodes[1].data);
     assert.ok(fields.includes('aiModule'));
     assert.ok(fields.includes('promptChars'));
+  });
+
+  await runTest('automation AI module dry run skips API key and exposes prompt preview', async () => {
+    const definition = automationRoutes._test.normalizeFlowDefinition({
+      nodes: [
+        { id: 'incoming', type: 'trigger_incoming_message', data: { label: 'Incoming' } },
+        {
+          id: 'understand',
+          type: 'action_ai_module',
+          data: {
+            label: 'Understand',
+            aiDryRun: 'true',
+            task: 'Preview request',
+            schema: 'route:string\ntype:string',
+            text: '{text}',
+          },
+        },
+      ],
+      edges: [{ from: 'incoming', to: 'understand' }],
+    });
+    assert.deepStrictEqual(automationRoutes._test.validateAutomationDefinition(definition), []);
+
+    await withRuntime(async (runtime) => {
+      const result = await runtime.executeAutomationNode(definition.nodes[1], { text: 'Need membership help' }, {});
+      assert.strictEqual(result.pass, true);
+      assert.strictEqual(result.producedOutputs.aiDryRun, true);
+      assert.match(result.producedOutputs.aiPrompt, /Preview request/);
+      assert.strictEqual(result.producedOutputs.aiPreview.responseFormat, 'json');
+      assert.ok(!result.producedOutputs.error);
+    });
   });
 
   await runTest('automation AI generate can use module fields when prompt is omitted', async () => {

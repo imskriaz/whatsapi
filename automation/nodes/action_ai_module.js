@@ -7,6 +7,6 @@
     primary: true,
     description: 'Run AI with structured context, memory, compaction, transform, and schema tools',
     outputs: [...(window.AUTOMATION_AI_BASE_OUTPUTS || []), 'aiModule', 'aiTools', 'compactContext', 'memorySummary', 'transformedText', 'promptChars'],
-    inputs: ['aiProvider','apiKey','model','responseFormat','maxTokens','temperature','mode','task','text','context','memory','transform','schema','aiTools','outputFields'],
+    inputs: ['aiProvider','apiKey','model','responseFormat','maxTokens','temperature','mode','task','text','context','memory','transform','schema','aiTools','aiDryRun','outputFields'],
   });
 })();

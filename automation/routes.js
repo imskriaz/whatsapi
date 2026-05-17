@@ -122,7 +122,7 @@ function normalizeAutomationResponsePath(value) {
     .replace(/^(?:response|item|row)\./i, '');
 }
 
-const AUTOMATION_AI_BASE_OUTPUTS = ['aiText', 'responseText', 'responseJson', 'responseData', 'responseFirst', 'aiType', 'result', 'error'];
+const AUTOMATION_AI_BASE_OUTPUTS = ['aiText', 'responseText', 'responseJson', 'responseData', 'responseFirst', 'aiType', 'result', 'error', 'aiDryRun', 'aiPreview', 'aiPrompt'];
 const AUTOMATION_AI_MODULE_OUTPUTS = [...AUTOMATION_AI_BASE_OUTPUTS, 'aiModule', 'aiTools', 'compactContext', 'memorySummary', 'transformedText', 'promptChars'];
 const AUTOMATION_SEND_OUTPUTS = ['result', 'error', 'sentMessageId', 'sentMessageIds', 'sentCount', 'chatIds'];
 const AUTOMATION_SEND_ACTION_CONTENT_TYPES = new Map([
@@ -679,6 +679,12 @@ function automationAiProvider(data = {}) {
   return AUTOMATION_AI_PROVIDERS.has(provider) ? provider : 'openai';
 }
 
+function automationTruthy(value) {
+  if (value === true || value === 1) return true;
+  const text = String(value || '').trim().toLowerCase();
+  return ['1', 'true', 'yes', 'on', 'preview', 'dry_run', 'dry-run'].includes(text);
+}
+
 function hasFlowValue(data = {}, incomingFields, ...names) {
   if (names.some((name) => String(data?.[name] || '').trim())) return true;
   return names.some((name) => incomingFields.has(name));
@@ -974,7 +980,9 @@ function validateAutomationDefinition(definition) {
     if ((type === 'action_send_message' || type === 'action_ai_reply') && !hasFlowValue(data, available, 'message', 'text', 'value')) {
       errors.push(`${label} needs message content or upstream text.`);
     }
-    if (['action_ai_generate', 'action_ai', 'action_ai_module', 'action_ai_reply', 'action_ai_classify'].includes(type) && !hasFlowValue(data, available, 'apiKey', 'openAiApiKey', 'aiApiKey')) {
+    const aiDryRun = automationTruthy(data.aiDryRun || data.dryRun || data.previewOnly || data.tryAi);
+    const supportsAiDryRun = ['action_ai_generate', 'action_ai', 'action_ai_module'].includes(type);
+    if (['action_ai_generate', 'action_ai', 'action_ai_module', 'action_ai_reply', 'action_ai_classify'].includes(type) && !(supportsAiDryRun && aiDryRun) && !hasFlowValue(data, available, 'apiKey', 'openAiApiKey', 'aiApiKey')) {
       errors.push(`${label} needs an AI API key.`);
     }
     if (type === 'action_send' || type === 'action_send_content') {
@@ -1029,7 +1037,7 @@ function validateAutomationDefinition(definition) {
         errors.push(`${label} needs a task, schema, context, memory, transform, prompt, or upstream text.`);
       }
     }
-    if (['action_ai_generate', 'action_ai', 'action_ai_module', 'action_ai_reply', 'action_ai_classify'].includes(type) && automationAiProvider(data) === 'cloudflare' && !hasFlowValue(data, available, 'accountId', 'cloudflareAccountId')) {
+    if (['action_ai_generate', 'action_ai', 'action_ai_module', 'action_ai_reply', 'action_ai_classify'].includes(type) && !(supportsAiDryRun && aiDryRun) && automationAiProvider(data) === 'cloudflare' && !hasFlowValue(data, available, 'accountId', 'cloudflareAccountId')) {
       errors.push(`${label} needs Cloudflare Account ID.`);
     }
     if (type === 'action_ai_reply' && !hasFlowValue(data, available, 'prompt')) {

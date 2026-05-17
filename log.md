@@ -1,5 +1,20 @@
 # WhatsApi Rewrite Log
 
+## 2026-05-17 - Admin config route and AI preview
+
+- added read-only super-admin `GET /api/config` support for the existing Admin About/System panels
+- limited the returned config to non-secret public runtime keys used by the dashboard, with defaults when env values are absent
+- added `Try AI / Preview` dry-run support for AI Generate and AI Module nodes, producing the resolved prompt/config without requiring an API key or calling the provider
+- validation:
+  - `node --check api/auth/account.js`
+  - `node --check api/whatsapp/runtime.js`
+  - `node --check automation/routes.js`
+  - `node --check automation/app-automation.js`
+  - `node --check automation/nodes/action_ai_module.js`
+  - `node --check automation/nodes/registry.js`
+  - `node --check test/automation.test.js`
+  - `npm test`
+
 ## 2026-05-17 - Automation AI module tools
 
 - added a structured `AI Module` automation node that builds AI requests from internal tools for context, auto-compaction, memory, transformation, and schema instead of requiring a large hand-written prompt

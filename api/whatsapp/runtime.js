@@ -1651,7 +1651,7 @@ function automationFirstObject(value) {
   return value && typeof value === 'object' ? value : null;
 }
 
-const AUTOMATION_AI_BASE_OUTPUT_FIELDS = ['aiText', 'responseText', 'responseJson', 'responseData', 'responseFirst', 'aiType', 'result', 'error'];
+const AUTOMATION_AI_BASE_OUTPUT_FIELDS = ['aiText', 'responseText', 'responseJson', 'responseData', 'responseFirst', 'aiType', 'result', 'error', 'aiDryRun', 'aiPreview', 'aiPrompt'];
 const AUTOMATION_AI_MODULE_OUTPUT_FIELDS = [
   ...AUTOMATION_AI_BASE_OUTPUT_FIELDS,
   'aiModule',
@@ -1886,6 +1886,12 @@ function normalizeAutomationAiResponseFormat(value, prompt = '') {
   const format = trimAutomationText(value || '').toLowerCase();
   if (format === 'json' || format === 'text') return format;
   return /\bjson\b/i.test(trimAutomationText(prompt)) ? 'json' : 'text';
+}
+
+function automationTruthy(value) {
+  if (value === true || value === 1) return true;
+  const text = trimAutomationText(value).toLowerCase();
+  return ['1', 'true', 'yes', 'on', 'preview', 'dry_run', 'dry-run'].includes(text);
 }
 
 function automationParseMaybeJson(value, fallback = null) {
@@ -12375,6 +12381,51 @@ class SessionRuntime {
       delete context.context;
       if (moduleRequest?.responseFormat) context.responseFormat = moduleRequest.responseFormat;
       const aiConfig = this.getAutomationAiConfig(context);
+      const aiDryRun = automationTruthy(context.aiDryRun || context.dryRun || context.previewOnly || context.tryAi);
+      const aiSystem = aiConfig.responseFormat === 'json'
+        ? (moduleRequest?.system || 'Return valid JSON only. The whole response must be one JSON object matching the user schema. No markdown or prose.')
+        : (moduleRequest?.system || 'You are a concise WhatsApp automation assistant. Follow the user prompt exactly.');
+      const aiPreview = {
+        provider: aiConfig.provider,
+        providerLabel: aiConfig.providerLabel,
+        model: aiConfig.model,
+        responseFormat: aiConfig.responseFormat,
+        maxTokens: aiConfig.maxTokens,
+        temperature: aiConfig.temperature,
+        prompt,
+        system: aiSystem,
+        ...(moduleRequest ? { module: moduleRequest.module } : {}),
+      };
+      if (aiDryRun) {
+        const previewStages = [
+          { stage: 'resolve_input', status: 'ok', detail: `provider ${aiConfig.providerLabel}; model ${aiConfig.model}; prompt ${prompt.length} chars; max ${aiConfig.maxTokens} output tokens` },
+          ...(moduleRequest ? [
+            { stage: 'ai_module_tools', status: 'ok', detail: `tools ${moduleRequest.module.tools.join(', ')}; mode ${moduleRequest.module.mode}; ${moduleRequest.module.transform.length} transform(s)` },
+          ] : []),
+          { stage: 'prepare_ai_request', status: 'skipped', detail: `dry run preview only; response ${aiConfig.responseFormat}; no provider request sent` },
+          { stage: 'produce_output', status: 'ok', detail: 'produced AI request preview' },
+        ];
+        return done({
+          aiText: '',
+          responseText: '',
+          responseJson: null,
+          responseData: null,
+          responseFirst: null,
+          aiType: '',
+          aiDryRun: true,
+          aiPreview,
+          aiPrompt: prompt,
+          ...(moduleRequest ? {
+            aiModule: moduleRequest.module,
+            aiTools: moduleRequest.module.tools,
+            compactContext: moduleRequest.compactContext,
+            memorySummary: moduleRequest.memorySummary,
+            transformedText: moduleRequest.transformedText,
+            promptChars: moduleRequest.module.promptChars,
+          } : { promptChars: prompt.length }),
+          result: 'AI dry run preview',
+        }, true, 'AI dry run preview', previewStages);
+      }
       if (!aiConfig.apiKey) {
         return done({ error: `${aiConfig.providerLabel} API key is not configured` }, false, 'AI key not configured');
       }
@@ -12395,9 +12446,7 @@ class SessionRuntime {
           apiKey: aiConfig.apiKey,
           accountId: aiConfig.accountId,
           model: aiConfig.model,
-          system: aiConfig.responseFormat === 'json'
-            ? (moduleRequest?.system || 'Return valid JSON only. The whole response must be one JSON object matching the user schema. No markdown or prose.')
-            : (moduleRequest?.system || 'You are a concise WhatsApp automation assistant. Follow the user prompt exactly.'),
+          system: aiSystem,
           user: prompt,
           responseJson: aiConfig.responseFormat === 'json',
           maxTokens: aiConfig.maxTokens,

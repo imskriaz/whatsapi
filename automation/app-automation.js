@@ -186,7 +186,7 @@ const AUTOMATION_EVENT_OUTPUTS = window.AUTOMATION_EVENT_OUTPUTS || [
 ];
 window.AUTOMATION_EVENT_OUTPUTS = AUTOMATION_EVENT_OUTPUTS;
 
-const AUTOMATION_AI_BASE_OUTPUTS = window.AUTOMATION_AI_BASE_OUTPUTS || ['aiText', 'responseText', 'responseJson', 'responseData', 'responseFirst', 'aiType', 'result', 'error'];
+const AUTOMATION_AI_BASE_OUTPUTS = window.AUTOMATION_AI_BASE_OUTPUTS || ['aiText', 'responseText', 'responseJson', 'responseData', 'responseFirst', 'aiType', 'result', 'error', 'aiDryRun', 'aiPreview', 'aiPrompt'];
 window.AUTOMATION_AI_BASE_OUTPUTS = AUTOMATION_AI_BASE_OUTPUTS;
 
 function automationSafeOutputKey(value) {
@@ -328,6 +328,12 @@ function automationAiProvider(data = {}) {
   if (provider === 'deep_seek') return 'deepseek';
   if (provider === 'workers-ai' || provider === 'workers_ai' || provider === 'cloudflare_workers_ai') return 'cloudflare';
   return AI_PROVIDER_OPTIONS.includes(provider) ? provider : 'openai';
+}
+
+function automationTruthy(value) {
+  if (value === true || value === 1) return true;
+  const text = String(value || '').trim().toLowerCase();
+  return ['1', 'true', 'yes', 'on', 'preview', 'dry_run', 'dry-run'].includes(text);
 }
 
 function normalizeAutomationNodeData(node = {}) {
@@ -2914,7 +2920,9 @@ function mountAutomationFlowBuilder(root) {
       if ((type === 'action_send_message' || type === 'action_ai_reply') && !hasFlowValue(data, available, 'message', 'text', 'value')) {
         errors.push(`${label} needs message content or upstream text.`);
       }
-      if (['action_ai_generate', 'action_ai', 'action_ai_module', 'action_ai_reply', 'action_ai_classify'].includes(type) && !hasFlowValue(data, available, 'apiKey', 'openAiApiKey', 'aiApiKey')) errors.push(`${label} needs an AI API key.`);
+      const aiDryRun = automationTruthy(data.aiDryRun || data.dryRun || data.previewOnly || data.tryAi);
+      const supportsAiDryRun = ['action_ai_generate', 'action_ai', 'action_ai_module'].includes(type);
+      if (['action_ai_generate', 'action_ai', 'action_ai_module', 'action_ai_reply', 'action_ai_classify'].includes(type) && !(supportsAiDryRun && aiDryRun) && !hasFlowValue(data, available, 'apiKey', 'openAiApiKey', 'aiApiKey')) errors.push(`${label} needs an AI API key.`);
       if (type === 'action_send' || type === 'action_send_content') {
         const mode = String(data.contentType || '').trim();
         if (!mode) errors.push(`${label} needs a content type.`);
@@ -2933,7 +2941,7 @@ function mountAutomationFlowBuilder(root) {
       if (type === 'action_ai_module') {
         if (!hasFlowValue(data, available, 'task', 'schema', 'context', 'memory', 'transform', 'prompt', 'text', 'value')) errors.push(`${label} needs a task, schema, context, memory, transform, prompt, or upstream text.`);
       }
-      if (['action_ai_generate', 'action_ai', 'action_ai_module', 'action_ai_reply', 'action_ai_classify'].includes(type) && automationAiProvider(data) === 'cloudflare' && !hasFlowValue(data, available, 'accountId', 'cloudflareAccountId')) errors.push(`${label} needs Cloudflare Account ID.`);
+      if (['action_ai_generate', 'action_ai', 'action_ai_module', 'action_ai_reply', 'action_ai_classify'].includes(type) && !(supportsAiDryRun && aiDryRun) && automationAiProvider(data) === 'cloudflare' && !hasFlowValue(data, available, 'accountId', 'cloudflareAccountId')) errors.push(`${label} needs Cloudflare Account ID.`);
       if (type === 'action_ai_reply' && !hasFlowValue(data, available, 'prompt')) errors.push(`${label} needs a prompt.`);
       if (type === 'action_ai_classify' && !hasFlowValue(data, available, 'text', 'message', 'value')) errors.push(`${label} needs text or upstream message content.`);
       if (type === 'action_db') {
@@ -3975,6 +3983,7 @@ function mountAutomationFlowBuilder(root) {
         task: { label: 'Task', placeholder: 'What should the AI module decide or produce?', multiline: true },
         schema: { label: 'Schema', placeholder: '{"route":"string","type":"string","missing":{"fields":[],"count":0},"reply":"string"}', multiline: true },
         aiTools: { label: 'Tools', placeholder: 'context,compact,memory,transform,schema', help: 'Comma-separated internal tools used before the AI request.' },
+        aiDryRun: { label: 'Try AI / Preview', placeholder: 'false', options: ['false', 'true'], defaultValue: 'false', help: 'When true, builds the AI request and logs the compacted prompt without calling the provider or requiring an API key.' },
         memory: { label: 'Memory', placeholder: '{pendingContext} or compact memory JSON', multiline: true },
         transform: { label: 'Transform', placeholder: 'trim, normalize_whitespace', multiline: true, help: 'Deterministic text transforms before AI runs.' },
         outputFields: { label: 'Output Fields', placeholder: 'type\npriority\ncontactPhone=responseFirst.contact.phone', multiline: true, help: 'Optional visible output names for AI JSON. Use fieldName or fieldName=responseJson.path.' },
@@ -4979,11 +4988,11 @@ function mountAutomationFlowBuilder(root) {
       return { inputs: fieldsForLogicMode(mode), outputs };
     }
     if (nodeType === 'action_ai_generate' || nodeType === 'action_ai') return {
-      inputs: ['aiProvider', 'apiKey', ...(automationAiProvider(nodeData) === 'cloudflare' ? ['accountId'] : []), 'model', 'responseFormat', 'maxTokens', 'temperature', 'prompt', 'task', 'schema', 'memory', 'transform', 'aiTools', 'outputFields'],
+      inputs: ['aiProvider', 'apiKey', ...(automationAiProvider(nodeData) === 'cloudflare' ? ['accountId'] : []), 'model', 'responseFormat', 'maxTokens', 'temperature', 'prompt', 'task', 'schema', 'memory', 'transform', 'aiTools', 'aiDryRun', 'outputFields'],
       outputs: automationAiOutputFields(nodeData),
     };
     if (nodeType === 'action_ai_module') return {
-      inputs: ['aiProvider', 'apiKey', ...(automationAiProvider(nodeData) === 'cloudflare' ? ['accountId'] : []), 'model', 'responseFormat', 'maxTokens', 'temperature', 'mode', 'task', 'text', 'context', 'memory', 'transform', 'schema', 'aiTools', 'outputFields'],
+      inputs: ['aiProvider', 'apiKey', ...(automationAiProvider(nodeData) === 'cloudflare' ? ['accountId'] : []), 'model', 'responseFormat', 'maxTokens', 'temperature', 'mode', 'task', 'text', 'context', 'memory', 'transform', 'schema', 'aiTools', 'aiDryRun', 'outputFields'],
       outputs: [...new Set([...automationAiOutputFields(nodeData), 'aiModule', 'aiTools', 'compactContext', 'memorySummary', 'transformedText', 'promptChars'])],
     };
     if (nodeType === 'action_ai_classify') return {
@@ -5184,20 +5193,22 @@ function mountAutomationFlowBuilder(root) {
     }
     if (node.type === 'action_ai_generate' || node.type === 'action_ai') {
       const hasKey = directFieldAvailable('apiKey', 'openAiApiKey', 'aiApiKey');
+      const aiDryRun = automationTruthy(node.data?.aiDryRun || node.data?.dryRun || node.data?.previewOnly || node.data?.tryAi);
       const hasPrompt = fieldAvailable('prompt')
         || ['task', 'schema', 'memory', 'transform', 'aiTools', 'tools', 'mode', 'aiMode', 'text', 'value'].some((field) => fieldAvailable(field));
-      const hasCloudflareAccountId = automationAiProvider(node.data) !== 'cloudflare' || directFieldAvailable('accountId', 'cloudflareAccountId');
+      const hasCloudflareAccountId = aiDryRun || automationAiProvider(node.data) !== 'cloudflare' || directFieldAvailable('accountId', 'cloudflareAccountId');
       missingFields = missingFields.filter((key) => !['aiProvider', 'apiKey', 'openAiApiKey', 'aiApiKey', 'prompt', 'cloudflareAccountId', 'accountId'].includes(key));
-      if (!hasKey) missingFields.push('apiKey');
+      if (!hasKey && !aiDryRun) missingFields.push('apiKey');
       if (!hasPrompt) missingFields.push('prompt');
       if (!hasCloudflareAccountId) missingFields.push('accountId');
     }
     if (node.type === 'action_ai_module') {
       const hasKey = directFieldAvailable('apiKey', 'openAiApiKey', 'aiApiKey');
+      const aiDryRun = automationTruthy(node.data?.aiDryRun || node.data?.dryRun || node.data?.previewOnly || node.data?.tryAi);
       const hasModuleInput = ['task', 'schema', 'context', 'memory', 'transform', 'prompt', 'text', 'value'].some((field) => fieldAvailable(field));
-      const hasCloudflareAccountId = automationAiProvider(node.data) !== 'cloudflare' || directFieldAvailable('accountId', 'cloudflareAccountId');
+      const hasCloudflareAccountId = aiDryRun || automationAiProvider(node.data) !== 'cloudflare' || directFieldAvailable('accountId', 'cloudflareAccountId');
       missingFields = missingFields.filter((key) => !['aiProvider', 'apiKey', 'openAiApiKey', 'aiApiKey', 'task', 'cloudflareAccountId', 'accountId'].includes(key));
-      if (!hasKey) missingFields.push('apiKey');
+      if (!hasKey && !aiDryRun) missingFields.push('apiKey');
       if (!hasModuleInput) missingFields.push('task');
       if (!hasCloudflareAccountId) missingFields.push('accountId');
     }
@@ -5849,6 +5860,7 @@ function mountAutomationFlowBuilder(root) {
       task: { label: 'Task', placeholder: 'What should the AI module decide or produce?', multiline: true },
       schema: { label: 'Schema', placeholder: '{"route":"string","type":"string","missing":{"fields":[],"count":0},"reply":"string"}', multiline: true },
       aiTools: { label: 'Tools', placeholder: 'context,compact,memory,transform,schema', help: 'Comma-separated internal tools used before the AI request.' },
+      aiDryRun: { label: 'Try AI / Preview', placeholder: 'false', options: ['false', 'true'], help: 'When true, builds the AI request and logs the compacted prompt without calling the provider or requiring an API key.' },
       memory: { label: 'Memory', placeholder: '{pendingContext} or compact memory JSON', multiline: true },
       transform: { label: 'Transform', placeholder: 'trim, normalize_whitespace', multiline: true, help: 'Deterministic text transforms before AI runs.' },
       targetChatId: { label: 'Forward To', placeholder: 'Comma-separated JIDs/phones supported' },

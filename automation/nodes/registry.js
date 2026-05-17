@@ -12,7 +12,7 @@
   'rawMessage','rawUpdate','rawDelete','rawReaction','rawReceipt','rawContact','rawChat','rawPresence','rawGroup','rawGroupParticipants','rawJoinRequest','rawCommunity','rawCall','rawLabel','rawAssociation','rawMapping','rawHistory','rawConnection','rawBlocklist','rawNewsletter',
   'receipt','media','error','deleteAll','oldJid','oldPhone','stubType','dedupeKey','association','blocklist','chatsCount','contactsCount','messagesCount','isLatest','isConnected','count',
 ];
-  const aiBaseOutputs = ['aiText', 'responseText', 'responseJson', 'responseData', 'responseFirst', 'aiType', 'result', 'error'];
+  const aiBaseOutputs = ['aiText', 'responseText', 'responseJson', 'responseData', 'responseFirst', 'aiType', 'result', 'error', 'aiDryRun', 'aiPreview', 'aiPrompt'];
   window.AUTOMATION_EVENT_OUTPUTS = window.AUTOMATION_EVENT_OUTPUTS || eventOutputs;
   window.AUTOMATION_AI_BASE_OUTPUTS = window.AUTOMATION_AI_BASE_OUTPUTS || aiBaseOutputs;
   window.FLOW_NODE_REGISTRY = window.FLOW_NODE_REGISTRY || {};

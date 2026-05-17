@@ -25,6 +25,16 @@ const {
 const accountRouter = express.Router();
 const PUBLIC_DIR = path.join(process.cwd(), 'public');
 const AVATAR_DIR = path.join(PUBLIC_DIR, 'media', 'avatars');
+const PUBLIC_CONFIG_KEYS = [
+  'PORT',
+  'CORS_ORIGIN',
+  'LOCAL_MEDIA',
+  'DELETE_CONTACTS',
+  'SESSION_CLEANUP_DAYS',
+  'USER_CLEANUP_DAYS',
+  'MEDIA_CLEANUP_DAYS',
+  'LOG_RETENTION_DAYS',
+];
 
 function getTokenFromRequest(req) {
   return String(req.headers['x-user-token'] || req.headers['x-session-token'] || '').trim();
@@ -55,6 +65,25 @@ function getCurrentDashboardAuthUser(db, req) {
     login_token: getTokenFromRequest(req) || null,
     source: req.loginSessionSource || null,
   });
+}
+
+function publicRuntimeConfig(env = process.env) {
+  const defaults = {
+    PORT: '3000',
+    CORS_ORIGIN: '*',
+    LOCAL_MEDIA: 'false',
+    DELETE_CONTACTS: 'false',
+    SESSION_CLEANUP_DAYS: '30',
+    USER_CLEANUP_DAYS: '90',
+    MEDIA_CLEANUP_DAYS: '30',
+    LOG_RETENTION_DAYS: '30',
+  };
+  const out = {};
+  for (const key of PUBLIC_CONFIG_KEYS) {
+    const value = env?.[key];
+    out[key] = value === undefined || value === null || value === '' ? defaults[key] : String(value);
+  }
+  return out;
 }
 
 function getLoginAuthHandler(req, res) {
@@ -535,6 +564,16 @@ accountRouter.get('/api-key', Auth.api, (req, res) => {
   res.json({ success: true, data: { apiKey: row.api_key || null } });
 });
 
+accountRouter.get('/config', Auth.api, (req, res) => {
+  const db = getDbOrFail(res);
+  if (!db) return;
+  if (!isSuperAdmin(req.authUser)) {
+    return jsonError(res, 403, 'Super admin only');
+  }
+
+  res.json({ success: true, data: publicRuntimeConfig() });
+});
+
 accountRouter.get('/prefs', Auth.api, (req, res) => {
   const db = getDbOrFail(res);
   if (!db) return;
@@ -610,3 +649,6 @@ accountRouter.patch('/system-settings', Auth.api, (req, res) => {
 });
 
 module.exports = accountRouter;
+module.exports._test = {
+  publicRuntimeConfig,
+};
