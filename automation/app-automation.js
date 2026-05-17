@@ -3993,6 +3993,9 @@ function mountAutomationFlowBuilder(root) {
         memoryMode: { label: 'Memory Mode', placeholder: 'current', options: ['current', 'all'], defaultValue: 'current', help: 'Use all to expose every saved context for this flow, chat, and sender.' },
         includeAllMemory: { label: 'Include All Memory', placeholder: 'false', options: ['false', 'true'], defaultValue: 'false' },
         transform: { label: 'Transform', placeholder: 'trim, normalize_whitespace', multiline: true, help: 'Deterministic text transforms before AI runs.' },
+        promptBudgetChars: { label: 'Prompt Budget', placeholder: '6000', type: 'number', help: 'Maximum resolved AI prompt characters before automatic compaction.' },
+        contextBudgetChars: { label: 'Context Budget', placeholder: '2000', type: 'number' },
+        memoryBudgetChars: { label: 'Memory Budget', placeholder: '1500', type: 'number' },
         maxDepth: { label: 'Max Depth', placeholder: '4', type: 'number' },
         maxKeys: { label: 'Max Keys', placeholder: '24', type: 'number' },
         maxItems: { label: 'Max Items', placeholder: '8', type: 'number' },
@@ -5001,12 +5004,12 @@ function mountAutomationFlowBuilder(root) {
       return { inputs: fieldsForLogicMode(mode), outputs };
     }
     if (nodeType === 'action_ai_generate' || nodeType === 'action_ai') return {
-      inputs: ['aiProvider', 'apiKey', ...(automationAiProvider(nodeData) === 'cloudflare' ? ['accountId'] : []), 'model', 'responseFormat', 'maxTokens', 'temperature', 'prompt', 'task', 'schema', 'memory', 'transform', 'aiTools', 'aiDryRun', 'outputFields'],
+      inputs: ['aiProvider', 'apiKey', ...(automationAiProvider(nodeData) === 'cloudflare' ? ['accountId'] : []), 'model', 'responseFormat', 'maxTokens', 'temperature', 'prompt', 'task', 'schema', 'memory', 'transform', 'aiTools', 'promptBudgetChars', 'contextBudgetChars', 'memoryBudgetChars', 'maxDepth', 'maxKeys', 'maxItems', 'maxString', 'aiDryRun', 'outputFields'],
       outputs: automationAiOutputFields(nodeData),
     };
     if (nodeType === 'action_ai_module') return {
-      inputs: ['aiProvider', 'apiKey', ...(automationAiProvider(nodeData) === 'cloudflare' ? ['accountId'] : []), 'model', 'responseFormat', 'maxTokens', 'temperature', 'mode', 'task', 'text', 'context', 'memory', 'transform', 'schema', 'aiTools', 'aiDryRun', 'outputFields'],
-      outputs: [...new Set([...automationAiOutputFields(nodeData), 'aiModule', 'aiTools', 'compactContext', 'memorySummary', 'transformedText', 'promptChars'])],
+      inputs: ['aiProvider', 'apiKey', ...(automationAiProvider(nodeData) === 'cloudflare' ? ['accountId'] : []), 'model', 'responseFormat', 'maxTokens', 'temperature', 'mode', 'task', 'text', 'context', 'memory', 'transform', 'schema', 'aiTools', 'promptBudgetChars', 'contextBudgetChars', 'memoryBudgetChars', 'maxDepth', 'maxKeys', 'maxItems', 'maxString', 'aiDryRun', 'outputFields'],
+      outputs: [...new Set([...automationAiOutputFields(nodeData), 'aiModule', 'aiTools', 'compactContext', 'memorySummary', 'transformedText', 'promptChars', 'promptTokensEstimate', 'promptBudgetChars'])],
     };
     if (nodeType === 'action_ai_memory') return {
       inputs: ['memoryMode', 'contextKey', 'includeAllMemory', 'text', 'transform'],
@@ -5905,6 +5908,9 @@ function mountAutomationFlowBuilder(root) {
       memoryMode: { label: 'Memory Mode', placeholder: 'current', options: ['current', 'all'], help: 'Use all to expose every saved context for this flow, chat, and sender.' },
       includeAllMemory: { label: 'Include All Memory', placeholder: 'false', options: ['false', 'true'] },
       transform: { label: 'Transform', placeholder: 'trim, normalize_whitespace', multiline: true, help: 'Deterministic text transforms before AI runs.' },
+      promptBudgetChars: { label: 'Prompt Budget', placeholder: '6000', type: 'number', help: 'Maximum resolved AI prompt characters before automatic compaction.' },
+      contextBudgetChars: { label: 'Context Budget', placeholder: '2000', type: 'number' },
+      memoryBudgetChars: { label: 'Memory Budget', placeholder: '1500', type: 'number' },
       maxDepth: { label: 'Max Depth', placeholder: '4', type: 'number' },
       maxKeys: { label: 'Max Keys', placeholder: '24', type: 'number' },
       maxItems: { label: 'Max Items', placeholder: '8', type: 'number' },

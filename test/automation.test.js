@@ -1108,14 +1108,46 @@ function createUiPurgeFixtureDb() {
         aiTools: 'context, compact, memory, transform, schema',
       });
 
-      assert.ok(request.prompt.includes('"task": "Classify and fill blood request fields."'));
+      assert.ok(request.prompt.includes('"task":"Classify and fill blood request fields."'));
       assert.ok(request.prompt.includes('"Need O+ blood tomorrow in Dhaka."'));
       assert.strictEqual(request.responseFormat, 'json');
       assert.strictEqual(request.module.mode, 'understand');
       assert.deepStrictEqual(request.module.transform, ['trim', 'normalize_whitespace']);
       assert.strictEqual(request.transformedText, 'Need O+ blood tomorrow in Dhaka.');
       assert.ok(request.memorySummary.responseJson);
+      assert.ok(request.module.promptTokensEstimate > 0);
+      assert.strictEqual(request.module.promptBudgetChars, 6000);
       assert.ok(!request.prompt.includes('this should not be sent'));
+    });
+  });
+
+  await runTest('automation AI module budgets prompt tokens while preserving reliable contract', async () => {
+    await withRuntime(async (runtime) => {
+      const noisyContext = {};
+      for (let index = 0; index < 60; index += 1) {
+        noisyContext[`field_${index}`] = `Long context value ${index} `.repeat(30);
+      }
+      noisyContext.rawMessage = { message: 'raw should not leak into compact prompt' };
+      const request = runtime.buildAutomationAiModuleRequest({
+        text: 'Need urgent help with membership login',
+        context: noisyContext,
+        memory: { previous: 'Need membership support '.repeat(80) },
+        task: 'Classify request and return route/type/reply.',
+        schema: 'route:string\ntype:string\nreply:string',
+        aiTools: 'context,memory,schema',
+        promptBudgetChars: 1400,
+        contextBudgetChars: 450,
+        memoryBudgetChars: 280,
+      });
+
+      assert.strictEqual(request.responseFormat, 'json');
+      assert.ok(request.prompt.length <= 1400);
+      assert.ok(request.prompt.includes('Return one JSON object'));
+      assert.ok(request.prompt.includes('"schema"'));
+      assert.ok(request.module.truncated);
+      assert.ok(request.module.promptTokensEstimate <= Math.ceil(1400 / 4));
+      assert.ok(request.module.contextChars <= 700);
+      assert.ok(!request.prompt.includes('raw should not leak'));
     });
   });
 
@@ -1140,6 +1172,7 @@ function createUiPurgeFixtureDb() {
     const fields = automationRoutes._test.flowNodeFields('action_ai_module', definition.nodes[1].data);
     assert.ok(fields.includes('aiModule'));
     assert.ok(fields.includes('promptChars'));
+    assert.ok(fields.includes('promptTokensEstimate'));
   });
 
   await runTest('automation AI memory node compacts saved context for module tools', async () => {

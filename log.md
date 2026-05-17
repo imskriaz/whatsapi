@@ -1,5 +1,19 @@
 # WhatsApi Rewrite Log
 
+## 2026-05-17 - AI module prompt budgeting
+
+- optimized AI Module prompts with minified tool payloads, context/memory character budgets, token estimates, and stricter provider-neutral JSON contracts for reliable LLM output
+- exposed prompt budget and compacting controls on AI Generate, AI Module, and the legacy AI node definitions
+- validation:
+  - `node --check api/whatsapp/runtime.js`
+  - `node --check automation/app-automation.js`
+  - `node --check automation/nodes/action_ai.js`
+  - `node --check automation/nodes/action_ai_generate.js`
+  - `node --check automation/nodes/action_ai_module.js`
+  - `node --check automation/routes.js`
+  - `node --check test/automation.test.js`
+  - `npm test`
+
 ## 2026-05-17 - Session label audit and API selector cleanup
 
 - changed the My Links table to show the WhatsApp phone label for session links, falling back to the raw session id only when no phone is known

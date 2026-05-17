@@ -1660,6 +1660,8 @@ const AUTOMATION_AI_MODULE_OUTPUT_FIELDS = [
   'memorySummary',
   'transformedText',
   'promptChars',
+  'promptTokensEstimate',
+  'promptBudgetChars',
 ];
 const AUTOMATION_AI_MEMORY_OUTPUT_FIELDS = [
   'result',
@@ -2006,6 +2008,25 @@ function automationAiCompactPrimitive(value, maxString = 700) {
   return `${text.slice(0, maxString)}... [truncated ${text.length - maxString} chars]`;
 }
 
+function automationAiBudgetNumber(value, fallback, min, max) {
+  const numberValue = Number(value);
+  if (!Number.isFinite(numberValue) || numberValue <= 0) return fallback;
+  return Math.min(Math.max(Math.floor(numberValue), min), max);
+}
+
+function automationAiEstimateTokens(text = '') {
+  const length = trimAutomationText(text).length;
+  return Math.max(1, Math.ceil(length / 4));
+}
+
+function automationAiJsonLength(value) {
+  try {
+    return JSON.stringify(value).length;
+  } catch {
+    return trimAutomationText(value).length;
+  }
+}
+
 function automationAiCompactValue(value, options = {}, depth = 0) {
   const maxDepth = Math.min(Math.max(Number(options.maxDepth || 4) || 4, 1), 8);
   const maxKeys = Math.min(Math.max(Number(options.maxKeys || 24) || 24, 4), 80);
@@ -2028,6 +2049,34 @@ function automationAiCompactValue(value, options = {}, depth = 0) {
   }
   if (entries.length > maxKeys) out.__truncatedKeys = entries.length - maxKeys;
   return out;
+}
+
+function automationAiModuleCompactOptions(context = {}, nodeData = {}) {
+  return {
+    maxDepth: automationAiBudgetNumber(context.maxDepth || nodeData.maxDepth, 3, 1, 8),
+    maxKeys: automationAiBudgetNumber(context.maxKeys || nodeData.maxKeys, 18, 4, 80),
+    maxItems: automationAiBudgetNumber(context.maxItems || nodeData.maxItems, 6, 1, 40),
+    maxString: automationAiBudgetNumber(context.maxString || nodeData.maxString, 420, 80, 3000),
+  };
+}
+
+function automationAiFitCompactValue(value, options = {}, budgetChars = 0) {
+  const budget = automationAiBudgetNumber(budgetChars, 0, 0, 100000);
+  let currentOptions = { ...options };
+  let compact = automationAiCompactValue(value, currentOptions);
+  if (!budget || automationAiJsonLength(compact) <= budget) return { value: compact, truncated: false };
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    currentOptions = {
+      maxDepth: Math.max(1, Math.floor(Number(currentOptions.maxDepth || 3) - 1)),
+      maxKeys: Math.max(4, Math.floor(Number(currentOptions.maxKeys || 18) * 0.65)),
+      maxItems: Math.max(1, Math.floor(Number(currentOptions.maxItems || 6) * 0.65)),
+      maxString: Math.max(80, Math.floor(Number(currentOptions.maxString || 420) * 0.65)),
+    };
+    compact = automationAiCompactValue(value, currentOptions);
+    if (automationAiJsonLength(compact) <= budget) return { value: compact, truncated: true };
+  }
+  const compactText = automationAiCompactPrimitive(automationAiStringifyCompact(compact), Math.max(80, budget));
+  return { value: { summary: compactText, __truncatedForBudget: true }, truncated: true };
 }
 
 function automationAiApplyTextTransforms(text = '', transform = '') {
@@ -2143,6 +2192,44 @@ function automationAiStringify(value) {
   }
 }
 
+function automationAiStringifyCompact(value) {
+  if (typeof value === 'string') return value;
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return trimAutomationText(value);
+  }
+}
+
+function automationAiPromptBudget(context = {}, nodeData = {}) {
+  return automationAiBudgetNumber(
+    context.promptBudgetChars || nodeData.promptBudgetChars || context.maxPromptChars || nodeData.maxPromptChars,
+    6000,
+    1200,
+    50000,
+  );
+}
+
+function automationAiSectionBudget(context = {}, nodeData = {}, key = '', fallback = 1800) {
+  const explicit = context[key] || nodeData[key];
+  return automationAiBudgetNumber(explicit, fallback, 200, 30000);
+}
+
+function automationAiFitPromptSections(sections = [], promptBudgetChars = 6000) {
+  const budget = automationAiBudgetNumber(promptBudgetChars, 6000, 1200, 50000);
+  let prompt = sections.filter(Boolean).join('\n');
+  if (prompt.length <= budget) return { prompt, truncated: false };
+  const next = [...sections];
+  for (let index = next.length - 1; index >= 0 && next.join('\n').length > budget; index -= 1) {
+    const section = trimAutomationText(next[index]);
+    if (section.length <= 120) continue;
+    const available = Math.max(120, budget - next.filter((_, itemIndex) => itemIndex !== index).join('\n').length - 20);
+    next[index] = automationAiCompactPrimitive(section, available);
+  }
+  prompt = next.filter(Boolean).join('\n');
+  return { prompt, truncated: prompt.length > budget || prompt !== sections.filter(Boolean).join('\n') };
+}
+
 function buildAutomationAiModuleRequest(context = {}, nodeData = {}) {
   const tools = automationAiToolNames(context.aiTools || context.tools || nodeData.aiTools || nodeData.tools);
   const mode = automationAiModuleMode(context.aiMode || context.mode || nodeData.aiMode || nodeData.mode);
@@ -2150,12 +2237,15 @@ function buildAutomationAiModuleRequest(context = {}, nodeData = {}) {
   const transformed = tools.includes('transform')
     ? automationAiApplyTextTransforms(sourceText, context.transform || nodeData.transform)
     : { text: sourceText, applied: [] };
+  const compactOptions = automationAiModuleCompactOptions(context, nodeData);
+  const promptBudgetChars = automationAiPromptBudget(context, nodeData);
+  const contextBudgetChars = automationAiSectionBudget(context, nodeData, 'contextBudgetChars', Math.floor(promptBudgetChars * 0.34));
+  const memoryBudgetChars = automationAiSectionBudget(context, nodeData, 'memoryBudgetChars', Math.floor(promptBudgetChars * 0.26));
   const explicitContext = automationParseMaybeJson(
     context.context || nodeData.context || context.compactContext || context.compactData,
     context.context || nodeData.context || context.compactContext || context.compactData || null,
   );
-  const contextSnapshot = tools.includes('context')
-    ? automationAiCompactValue(explicitContext || {
+  const rawContextSnapshot = explicitContext || {
       text: transformed.text || sourceText,
       chatId: context.chatId,
       sender: context.sender,
@@ -2170,11 +2260,15 @@ function buildAutomationAiModuleRequest(context = {}, nodeData = {}) {
       pendingMissing: context.pendingMissing,
       pendingText: context.pendingText,
       flowVariables: context.flowVariables,
-    })
+    };
+  const fittedContext = tools.includes('context')
+    ? automationAiFitCompactValue(rawContextSnapshot, compactOptions, contextBudgetChars)
+    : { value: {}, truncated: false };
+  const contextSnapshot = tools.includes('context')
+    ? fittedContext.value
     : {};
   const rawMemory = context.memory || nodeData.memory || context.memorySummary || context.memoryContext || context.pendingContext || context.pendingContexts || null;
-  const memorySummary = tools.includes('memory')
-    ? automationAiCompactValue(rawMemory || {
+  const rawMemorySnapshot = rawMemory || {
       pendingContext: context.pendingContext,
       pendingContexts: context.pendingContexts,
       pendingData: context.pendingData,
@@ -2182,12 +2276,18 @@ function buildAutomationAiModuleRequest(context = {}, nodeData = {}) {
       pendingRoute: context.pendingRoute,
       pendingMissing: context.pendingMissing,
       pendingText: context.pendingText,
-    })
+    };
+  const fittedMemory = tools.includes('memory')
+    ? automationAiFitCompactValue(rawMemorySnapshot, compactOptions, memoryBudgetChars)
+    : { value: null, truncated: false };
+  const memorySummary = tools.includes('memory')
+    ? fittedMemory.value
     : null;
   const rawSchema = context.schemaJson || nodeData.schemaJson || context.schema || nodeData.schema;
+  const parsedSchema = rawSchema && typeof rawSchema === 'object' ? rawSchema : automationParseMaybeJson(rawSchema, null);
   const schema = tools.includes('schema')
-    ? ((rawSchema && typeof rawSchema === 'object' ? rawSchema : automationParseMaybeJson(rawSchema, null))
-      || automationAiJsonSchemaFromFields(context.outputFields || nodeData.outputFields || ''))
+    ? (automationAiSchemaFromShape(parsedSchema)
+      || automationAiJsonSchemaFromFields(rawSchema || context.outputFields || nodeData.outputFields || ''))
     : null;
   const task = trimAutomationText(context.task || nodeData.task || automationAiDefaultTask(mode));
   const payload = {
@@ -2198,16 +2298,22 @@ function buildAutomationAiModuleRequest(context = {}, nodeData = {}) {
     ...(memorySummary ? { memory: memorySummary } : {}),
     ...(schema ? { schema } : {}),
   };
+  const payloadText = automationAiStringifyCompact(payload);
   const sections = [
-    'Use the JSON tool payload below. Return only the final answer.',
-    'Do not ask for route/type/service choices unless the schema explicitly asks for them.',
+    schema
+      ? 'Return one JSON object matching payload.schema. No markdown.'
+      : 'Return only the final answer. No markdown unless requested.',
+    'Use payload facts only; do not invent identifiers. Ask only for fields marked missing or required.',
     aiConfigLineForModule(context, nodeData),
-    automationAiStringify(payload),
+    `payload=${payloadText}`,
   ].filter(Boolean);
-  const prompt = sections.join('\n\n');
+  const fittedPrompt = automationAiFitPromptSections(sections, promptBudgetChars);
+  const prompt = fittedPrompt.prompt;
   return {
     prompt,
-    system: 'You are the WhatsApi AI module. Use the provided tool payload and return concise automation-ready output.',
+    system: schema
+      ? 'You are the WhatsApi automation AI module. Return exactly one valid JSON object for the user payload. No markdown, code fences, or extra prose.'
+      : 'You are the WhatsApi automation AI module. Be concise, factual, and automation-ready. No markdown unless the user asks.',
     responseFormat: schema ? 'json' : normalizeAutomationAiResponseFormat(context.responseFormat || nodeData.responseFormat, prompt),
     module: {
       mode,
@@ -2215,6 +2321,12 @@ function buildAutomationAiModuleRequest(context = {}, nodeData = {}) {
       tools,
       transform: transformed.applied,
       promptChars: prompt.length,
+      promptTokensEstimate: automationAiEstimateTokens(prompt),
+      promptBudgetChars,
+      contextChars: automationAiJsonLength(contextSnapshot),
+      memoryChars: memorySummary ? automationAiJsonLength(memorySummary) : 0,
+      compactOptions,
+      truncated: Boolean(fittedContext.truncated || fittedMemory.truncated || fittedPrompt.truncated),
       hasSchema: !!schema,
     },
     compactContext: contextSnapshot,
@@ -12775,6 +12887,8 @@ class SessionRuntime {
             memorySummary: moduleRequest.memorySummary,
             transformedText: moduleRequest.transformedText,
             promptChars: moduleRequest.module.promptChars,
+            promptTokensEstimate: moduleRequest.module.promptTokensEstimate,
+            promptBudgetChars: moduleRequest.module.promptBudgetChars,
           } : { promptChars: prompt.length }),
           result: 'AI dry run preview',
         }, true, 'AI dry run preview', previewStages);
@@ -12844,6 +12958,8 @@ class SessionRuntime {
           memorySummary: moduleRequest.memorySummary,
           transformedText: moduleRequest.transformedText,
           promptChars: moduleRequest.module.promptChars,
+          promptTokensEstimate: moduleRequest.module.promptTokensEstimate,
+          promptBudgetChars: moduleRequest.module.promptBudgetChars,
         } : {}),
         ...genericOutputs,
         result: aiText,

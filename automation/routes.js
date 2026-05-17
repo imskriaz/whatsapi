@@ -123,7 +123,7 @@ function normalizeAutomationResponsePath(value) {
 }
 
 const AUTOMATION_AI_BASE_OUTPUTS = ['aiText', 'responseText', 'responseJson', 'responseData', 'responseFirst', 'aiType', 'result', 'error', 'aiDryRun', 'aiPreview', 'aiPrompt'];
-const AUTOMATION_AI_MODULE_OUTPUTS = [...AUTOMATION_AI_BASE_OUTPUTS, 'aiModule', 'aiTools', 'compactContext', 'memorySummary', 'transformedText', 'promptChars'];
+const AUTOMATION_AI_MODULE_OUTPUTS = [...AUTOMATION_AI_BASE_OUTPUTS, 'aiModule', 'aiTools', 'compactContext', 'memorySummary', 'transformedText', 'promptChars', 'promptTokensEstimate', 'promptBudgetChars'];
 const AUTOMATION_AI_MEMORY_OUTPUTS = ['result', 'error', 'memory', 'memorySummary', 'memoryContext', 'memoryContexts', 'memoryData', 'memoryType', 'memoryRoute', 'memoryMissing', 'memoryText', 'memoryContextKey', 'memoryCount', 'hasMemory', 'compactContext', 'transformedText'];
 const AUTOMATION_AI_CONTEXT_OUTPUTS = ['result', 'error', 'contextJson', 'contextText', 'contextKeys', 'compactContext', 'compactData', 'compactText', 'transformedText', 'hasContext'];
 const AUTOMATION_AI_TRANSFORM_OUTPUTS = ['result', 'error', 'text', 'transformedText', 'originalText', 'transformRules', 'compactContext', 'compactData', 'compactText', 'hasText'];
@@ -181,6 +181,9 @@ const AUTOMATION_OBJECT_TRIGGER_DEFAULTS = {
   trigger_contact: 'trigger_new_contact',
   trigger_admin: 'trigger_lid_mapping',
   trigger_webhook: 'trigger_webhook',
+  trigger_wordpress: 'trigger_wordpress',
+  trigger_buddypress: 'trigger_buddypress',
+  trigger_woocommerce: 'trigger_woocommerce',
 };
 const AUTOMATION_OBJECT_TRIGGER_TYPES = new Set(Object.keys(AUTOMATION_OBJECT_TRIGGER_DEFAULTS));
 
@@ -214,6 +217,9 @@ function automationTriggerObjectTypeForEventType(eventType) {
   if (!value) return '';
   if (AUTOMATION_OBJECT_TRIGGER_TYPES.has(value)) return value;
   if (value === 'trigger_webhook') return 'trigger_webhook';
+  if (value.includes('woocommerce')) return 'trigger_woocommerce';
+  if (value.includes('buddypress')) return 'trigger_buddypress';
+  if (value.includes('wordpress') || value.includes('wp_')) return 'trigger_wordpress';
   if (value.includes('newsletter')) return 'trigger_newsletter';
   if (value.includes('community')) return 'trigger_community';
   if (value.includes('presence')) return 'trigger_presence';
@@ -556,6 +562,9 @@ function flowNodeFields(nodeType, nodeData = null) {
     trigger_contact_update: ['contactId', 'chatId', 'sender', 'name', 'phone', 'timestamp', 'rawContact'],
     trigger_contact_number_change: ['chatId', 'contactId', 'sender', 'newJid', 'newPhone', 'oldJid', 'oldPhone', 'oldJids', 'oldPhones', 'messageId', 'stubType', 'dedupeKey', 'text', 'timestamp', 'rawMessage'],
     trigger_webhook: ['payload', 'event', 'sessionId', 'timestamp', 'chatId', 'sender', 'text', 'phone'],
+    trigger_wordpress: ['payload', 'event', 'eventName', 'source', 'site', 'summary', 'text', 'entityId', 'userId', 'postId', 'commentId', 'email', 'phone', 'timestamp', 'rawWordPress'],
+    trigger_buddypress: ['payload', 'event', 'eventName', 'source', 'site', 'summary', 'text', 'entityId', 'userId', 'activityId', 'friendshipId', 'messageId', 'email', 'phone', 'timestamp', 'rawBuddyPress'],
+    trigger_woocommerce: ['payload', 'event', 'eventName', 'source', 'site', 'summary', 'text', 'entityId', 'orderId', 'customerId', 'email', 'phone', 'total', 'currency', 'status', 'oldStatus', 'newStatus', 'timestamp', 'rawWooCommerce'],
     trigger_message_update: ['messageId', 'chatId', 'sender', 'status', 'starred', 'pollUpdates', 'eventResponses', 'updateType', 'timestamp', 'rawUpdate'],
     trigger_message_status: ['messageId', 'chatId', 'sender', 'status', 'timestamp', 'rawUpdate'],
     trigger_message_edit: ['messageId', 'chatId', 'sender', 'text', 'mediaType', 'timestamp', 'rawUpdate'],
