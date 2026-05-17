@@ -449,7 +449,7 @@ function initSocket() {
       setQrOnboardingState('qr_ready', {
         sessionId: data.sessionId,
         detail: nextSequence > 1 ? 'Scan the latest QR code shown on this screen.' : 'Scan this QR code from Linked Devices in WhatsApp.',
-        meta: nextSequence > 1 ? `QR refreshed ${nextSequence} times for this session.` : `Session: ${data.sessionId}`,
+        meta: nextSequence > 1 ? `QR refreshed ${nextSequence} times for this session.` : '',
       });
     }
   });

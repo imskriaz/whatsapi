@@ -590,6 +590,7 @@ async function loadAutomationLogsIntoBody(bodyEl, offset = 0) {
       for (const r of filtered) {
         const tr = document.createElement('tr');
         tr.style.cssText = 'border-bottom:1px solid var(--bg-4);cursor:pointer;';
+        const sessionLabel = _sessionPhoneFirstLabel(r.session_id) || r.session_id || '-';
         const resultText = r.summary || r.action_result || r.status || '-';
         const failed = r.matched === false || Number(r.matched) === 0 || ['error', 'failed', 'fail'].includes(String(r.status || '').toLowerCase()) || String(resultText || '').toLowerCase().includes('err');
         const resultColor = failed ? '#ef4444' : '#00a884';
@@ -598,7 +599,7 @@ async function loadAutomationLogsIntoBody(bodyEl, offset = 0) {
           <td style="padding:5px 8px;color:var(--text-2);white-space:nowrap;">${escapeHtml(new Date(r.ts).toLocaleString())}</td>
           <td style="padding:5px 8px;color:${logType === 'Flow' ? '#7dd3fc' : '#a7f3d0'};font-weight:700;white-space:nowrap;">${escapeHtml(logType)}</td>
           <td style="padding:5px 8px;color:var(--text-1);">${escapeHtml(r.rule_name || r.rule_id)}</td>
-          <td style="padding:5px 8px;color:var(--text-2);">${escapeHtml(r.session_id || '-')}</td>
+          <td style="padding:5px 8px;color:var(--text-2);">${escapeHtml(sessionLabel)}</td>
           <td style="padding:5px 8px;color:var(--text-2);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(typeof resolveContactDisplayName === 'function' ? resolveContactDisplayName(r.chat_id || '') : ((r.chat_id || '').split('@')[0]))}</td>
           <td style="padding:5px 8px;color:var(--text-2);white-space:nowrap;">${escapeHtml(r.source || '-')}</td>
           <td style="padding:5px 8px;color:${resultColor};font-weight:500;">${escapeHtml(resultText)}</td>
@@ -1454,7 +1455,6 @@ async function buildApiExplorer(bodyEl, prefill = null) {
   endpointToolbar.appendChild(searchInput);
   endpointPanel.appendChild(endpointToolbar);
   endpointPanel.appendChild(endpointList);
-  browserWrap.appendChild(categoryRail);
   browserWrap.appendChild(endpointPanel);
 
   const categoryStats = explorerCategories
@@ -1464,7 +1464,8 @@ async function buildApiExplorer(bodyEl, prefill = null) {
       groupsText: cat.groups.filter((group) => explorerEndpoints.some((ep) => ep.group === group)).join(', '),
     }))
     .filter((cat) => cat.count > 0);
-  const firstCategoryId = categoryStats[0]?.id || explorerEndpoints[0]?.__categoryId || 'start';
+  const sendDefaultIndex = explorerEndpoints.findIndex((ep) => ep.method === 'POST' && normalizeApiExplorerPath(ep.path) === '/send');
+  const firstCategoryId = explorerEndpoints[sendDefaultIndex >= 0 ? sendDefaultIndex : 0]?.__categoryId || categoryStats[0]?.id || 'start';
   let activeCategoryId = firstCategoryId;
   let activeGroupFilter = '';
   let selectorOverlayClose = null;
@@ -1519,7 +1520,6 @@ async function buildApiExplorer(bodyEl, prefill = null) {
 
   function getGroupsForActiveCategory() {
     return [...new Set(explorerEndpoints
-      .filter((ep) => ep.__categoryId === activeCategoryId)
       .map((ep) => ep.group)
       .filter(Boolean))];
   }
@@ -1546,7 +1546,6 @@ async function buildApiExplorer(bodyEl, prefill = null) {
     const activeIndex = getActiveEndpointIndex();
     const filtered = explorerEndpoints
       .map((ep, index) => ({ ep, index }))
-      .filter(({ ep }) => ep.__categoryId === activeCategoryId)
       .filter(({ ep }) => !activeGroupFilter || ep.group === activeGroupFilter)
       .filter(({ ep }) => {
         if (!query) return true;
@@ -1558,7 +1557,7 @@ async function buildApiExplorer(bodyEl, prefill = null) {
     if (!filtered.length) {
       const empty = document.createElement('div');
       empty.className = 'api-explorer-empty';
-      empty.textContent = 'No endpoints match this search in this category.';
+      empty.textContent = 'No endpoints match this search.';
       endpointList.appendChild(empty);
       return;
     }
@@ -1591,7 +1590,6 @@ async function buildApiExplorer(bodyEl, prefill = null) {
     endpointSel.value = String(index);
     activeCategoryId = explorerEndpoints[index].__categoryId || activeCategoryId;
     activeGroupFilter = explorerEndpoints[index].group || '';
-    renderCategoryRail();
     renderGroupSelect();
     renderEndpointList();
     onEndpointChange();
@@ -1605,19 +1603,21 @@ async function buildApiExplorer(bodyEl, prefill = null) {
   selectorBtn.innerHTML = '<i class="bi bi-list-ul"></i><span>API Selector</span>';
   selectorBar.appendChild(selectedSummary);
   selectorBar.appendChild(selectorBtn);
+  selectedSummary.setAttribute('role', 'button');
+  selectedSummary.tabIndex = 0;
+  selectedSummary.title = 'Choose an API endpoint';
 
   function openApiSelectorModal() {
     const { body, close } = _mkOverlay({
       id: 'apiExplorerSelectorOverlay',
       title: 'API Selector',
-      subtitle: 'Choose an endpoint by category, group, or search.',
+      subtitle: 'Choose an endpoint by group or search.',
       wide: true,
       zIndex: 9600,
     });
     selectorOverlayClose = close;
     body.classList.add('api-explorer-selector-modal-body');
     body.appendChild(browserWrap);
-    renderCategoryRail();
     renderGroupSelect();
     renderEndpointList();
     const originalClose = selectorOverlayClose;
@@ -1626,7 +1626,24 @@ async function buildApiExplorer(bodyEl, prefill = null) {
       selectorOverlayClose = null;
     };
   }
-  selectorBtn.onclick = openApiSelectorModal;
+  selectorBtn.onclick = (event) => {
+    event.stopPropagation();
+    openApiSelectorModal();
+  };
+  selectorBar.onclick = (event) => {
+    if (event.target.closest('.api-explorer-selector-btn')) return;
+    openApiSelectorModal();
+  };
+  selectedSummary.onclick = (event) => {
+    event.stopPropagation();
+    openApiSelectorModal();
+  };
+  selectedSummary.onkeydown = (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      openApiSelectorModal();
+    }
+  };
 
   const pathParamsWrap = document.createElement('div');
   pathParamsWrap.className = 'api-explorer-path-params';
@@ -1978,7 +1995,6 @@ async function buildApiExplorer(bodyEl, prefill = null) {
       activeCategoryId = ep.__categoryId || activeCategoryId;
       activeGroupFilter = ep.group || '';
     }
-    renderCategoryRail();
     renderGroupSelect();
     renderEndpointList();
     updateSnippet();
@@ -1989,8 +2005,8 @@ async function buildApiExplorer(bodyEl, prefill = null) {
     ? explorerEndpoints.findIndex((ep) => ep.group === 'Groups' && String(ep.path || '').includes('/groups/metadata'))
     : -1;
   if (prefillIndex >= 0) activateEndpoint(prefillIndex);
+  else if (sendDefaultIndex >= 0) activateEndpoint(sendDefaultIndex);
   else {
-    renderCategoryRail();
     renderGroupSelect();
     renderEndpointList();
     onEndpointChange();
@@ -3959,7 +3975,7 @@ function openLogsGroupOverlay(options = {}) {
         lv.style.cssText = 'flex:1;overflow-y:auto;padding:8px 12px;display:flex;flex-direction:column;gap:4px;';
         function _liveEventSummary(event, data) {
           if (!data) return '';
-          const sid = data.sessionId ? data.sessionId.slice(0, 10) : '';
+          const sid = data.sessionId ? (_sessionPhoneFirstLabel(data.sessionId) || data.sessionId).slice(0, 16) : '';
           const identityLabel = (value) => {
             if (!value) return '';
             return (typeof resolveContactDisplayName === 'function' ? resolveContactDisplayName(value) : '')
@@ -4165,10 +4181,11 @@ function openToolsGroupOverlay(options = {}) {
               div.style.cssText = 'display:flex;align-items:start;gap:12px;padding:10px 0;border-bottom:1px solid var(--bg-3);';
               const sessionId = row.sessionId || row.session_id || '';
               const chatId = row.chatId || row.chat_id || '';
+              const sessionLabel = _sessionPhoneFirstLabel(sessionId) || sessionId;
               const sendAt = row.sendAt || row.send_at || 0;
               const replyTo = row.replyTo || row.reply_to || '';
               const statusColor = row.status === 'sent' ? '#00a884' : row.status === 'failed' ? '#ef4444' : '#8696a0';
-              div.innerHTML = `<div style="flex:1;min-width:0;"><div style="font-size:12px;color:var(--text-2);margin-bottom:2px;">${escapeHtml(sessionId)} -> ${escapeHtml(chatId)}</div><div style="color:var(--text-1);margin-bottom:4px;white-space:pre-wrap;word-break:break-word;">${escapeHtml(row.message || '')}</div><div style="font-size:11px;"><span style="color:${statusColor};">${escapeHtml(row.status || 'pending')}</span>${replyTo ? ' · Reply' : ''} · Send at: ${escapeHtml(sendAt ? new Date(sendAt).toLocaleString() : '')}</div></div>`;
+              div.innerHTML = `<div style="flex:1;min-width:0;"><div style="font-size:12px;color:var(--text-2);margin-bottom:2px;">${escapeHtml(sessionLabel)} -> ${escapeHtml(chatId)}</div><div style="color:var(--text-1);margin-bottom:4px;white-space:pre-wrap;word-break:break-word;">${escapeHtml(row.message || '')}</div><div style="font-size:11px;"><span style="color:${statusColor};">${escapeHtml(row.status || 'pending')}</span>${replyTo ? ' · Reply' : ''} · Send at: ${escapeHtml(sendAt ? new Date(sendAt).toLocaleString() : '')}</div></div>`;
               if (['pending', 'failed'].includes(row.status)) {
                 const sendNow = document.createElement('button');
                 sendNow.type = 'button';
@@ -4945,13 +4962,14 @@ async function openScheduledOverlay() {
         var div = document.createElement('div');
         div.style.cssText = 'display:flex;align-items:start;gap:12px;padding:10px 0;border-bottom:1px solid var(--bg-3);';
         var sessionId = row.sessionId || row.session_id || '';
+        var sessionLabel = _sessionPhoneFirstLabel(sessionId) || sessionId;
         var chatId = row.chatId || row.chat_id || '';
         var sendAt = row.sendAt || row.send_at || 0;
         var replyTo = row.replyTo || row.reply_to || '';
         var sendAtStr = sendAt ? new Date(sendAt).toLocaleString() : '';
         var statusColor = row.status === 'sent' ? '#00a884' : row.status === 'failed' ? '#ef4444' : '#8696a0';
         div.innerHTML = '<div style="flex:1;min-width:0;">' +
-          '<div style="font-size:12px;color:var(--text-2);margin-bottom:2px;">' + escapeHtml(sessionId) + ' \u2192 ' + escapeHtml(chatId) + '</div>' +
+          '<div style="font-size:12px;color:var(--text-2);margin-bottom:2px;">' + escapeHtml(sessionLabel) + ' \u2192 ' + escapeHtml(chatId) + '</div>' +
           '<div style="color:var(--text-1);margin-bottom:4px;white-space:pre-wrap;word-break:break-word;">' + escapeHtml(row.message || '') + '</div>' +
           '<div style="font-size:11px;"><span style="color:' + statusColor + ';">' + escapeHtml(row.status || 'pending') + '</span>' + (replyTo ? ' \u00b7 Reply' : '') + ' \u00b7 Send at: ' + escapeHtml(sendAtStr) + '</div>' +
           '</div>';
@@ -5632,7 +5650,7 @@ async function _adminViewUserDetail(userId) {
       // Add delegated access form
       el.insertAdjacentHTML('beforeend', '<div style="font-size:10px;color:var(--text-2);text-transform:uppercase;letter-spacing:.5px;margin:12px 0 6px;">Grant Session Access</div>');
       const addForm = document.createElement('div'); addForm.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
-      const sessInp = document.createElement('input'); sessInp.type = 'text'; sessInp.placeholder = 'Session ID';
+      const sessInp = document.createElement('input'); sessInp.type = 'text'; sessInp.placeholder = 'Session or phone';
       sessInp.style.cssText = 'flex:1;background:var(--bg-3);border:1px solid var(--bg-4);color:var(--text-1);border-radius:6px;padding:6px 10px;font-size:12px;min-width:140px;';
       const roleSel = document.createElement('select'); roleSel.style.cssText = 'background:var(--bg-3);border:1px solid var(--bg-4);color:var(--text-1);border-radius:6px;padding:6px 10px;font-size:12px;';
       [
@@ -5644,7 +5662,7 @@ async function _adminViewUserDetail(userId) {
       addBtn.className = 'btn-primary-sm';
       addBtn.textContent = 'Add';
       addBtn.onclick = async () => {
-        if (!sessInp.value.trim()) return showToast('Enter session ID');
+        if (!sessInp.value.trim()) return showToast('Enter a session');
         const r = await apiFetch('/api/session-permissions', { method: 'POST', body: JSON.stringify({ userId: u.id, sessionId: sessInp.value.trim(), role: roleSel.value }) });
         const rd = await r.json(); showToast(rd.success ? 'Added' : (rd.message || 'Failed'));
         if (rd.success) { sessInp.value = ''; loadSessions(el); }
@@ -5662,7 +5680,7 @@ async function _adminViewUserDetail(userId) {
       const perms = (rd.data||[]).filter(p => p.user_id === u.id);
       // Add permission form
       const addForm = document.createElement('div'); addForm.style.cssText='display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;';
-      const sessInp = document.createElement('input'); sessInp.type='text'; sessInp.placeholder='Session ID';
+      const sessInp = document.createElement('input'); sessInp.type='text'; sessInp.placeholder='Session or phone';
       sessInp.style.cssText='flex:1;background:var(--bg-3);border:1px solid var(--bg-4);color:var(--text-1);border-radius:6px;padding:6px 10px;font-size:12px;min-width:140px;';
       const roleSel = document.createElement('select'); roleSel.style.cssText='background:var(--bg-3);border:1px solid var(--bg-4);color:var(--text-1);border-radius:6px;padding:6px 10px;font-size:12px;';
   [
@@ -5672,7 +5690,7 @@ async function _adminViewUserDetail(userId) {
   ].forEach(({ value, label }) => { const o=document.createElement('option'); o.value=value; o.textContent=label; roleSel.appendChild(o); });
       const addBtn = document.createElement('button'); addBtn.type='button'; addBtn.style.cssText='background:#00a884;border:none;color:#fff;border-radius:6px;padding:6px 14px;font-size:12px;cursor:pointer;'; addBtn.textContent='Add';
       addBtn.onclick = async () => {
-        if(!sessInp.value.trim()) return showToast('Enter session ID');
+        if(!sessInp.value.trim()) return showToast('Enter a session');
         const r=await apiFetch('/api/session-permissions',{method:'POST',body:JSON.stringify({userId:u.id,sessionId:sessInp.value.trim(),role:roleSel.value})});
         const rd=await r.json(); showToast(rd.success?'Added':(rd.message||'Failed')); if(rd.success){sessInp.value=''; loadPerms(el);}
       };
@@ -5823,7 +5841,7 @@ async function _adminLoadPermissions(bodyEl) {
     return el;
   }
   const userInp = mkInp('User ID', '80px');
-  const sessInp = mkInp('Session ID', '140px');
+  const sessInp = mkInp('Session or phone', '140px');
   const roleSelPerm = document.createElement('select');
   roleSelPerm.style.cssText = 'background:var(--bg-3);border:1px solid var(--bg-4);color:var(--text-1);border-radius:6px;padding:6px 10px;font-size:12px;';
   [
@@ -5841,7 +5859,7 @@ async function _adminLoadPermissions(bodyEl) {
   addBtn.textContent = 'Add';
   addBtn.onclick = async () => {
     const uid = userInp.value.trim(); const sid = sessInp.value.trim();
-    if (!uid || !sid) return showToast('User ID and Session ID required');
+    if (!uid || !sid) return showToast('User and session required');
     const r = await apiFetch('/api/session-permissions', { method: 'POST', body: JSON.stringify({ userId: parseInt(uid, 10), sessionId: sid, role: roleSelPerm.value }) });
     const d = await r.json(); showToast(d.success ? 'Permission added' : (d.message || 'Failed'));
     if (d.success) { userInp.value = ''; sessInp.value = ''; _adminLoadPermissions(bodyEl); }
@@ -5893,7 +5911,7 @@ async function _adminLoadMagicLinks(bodyEl) {
       createBtn.style.cssText = 'background:#00a884;border:none;color:#fff;border-radius:6px;padding:7px 14px;font-size:12px;cursor:pointer;margin-bottom:12px;';
       createBtn.innerHTML = '<i class="bi bi-plus me-1"></i>New Magic Link';
       createBtn.onclick = async () => {
-        const sessionId = await promptLabel('Session ID', 'e.g. my-session-1', '');
+        const sessionId = await promptLabel('Session', 'Session or phone', '');
         if (!sessionId) return;
         const linkOptions = typeof promptLabelAndRole === 'function'
           ? await promptLabelAndRole(

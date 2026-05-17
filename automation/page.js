@@ -49,7 +49,11 @@
     let sessionId = requestedSessionId || state.user?.scopedSessionId || '';
     if (!sessionId) sessionId = String(sessions[0]?.sessionId || '').trim();
     state.activeSessionId = sessionId;
-    if (sessionLabel) sessionLabel.textContent = sessionId ? `Session: ${sessionId}` : 'No session selected';
+    const activeSession = sessions.find((session) => session?.sessionId === sessionId) || { sessionId };
+    const phoneFirstLabel = typeof getSessionPhoneFirstLabel === 'function'
+      ? (getSessionPhoneFirstLabel(activeSession) || sessionId)
+      : (activeSession.phoneNumber || activeSession.phone || sessionId);
+    if (sessionLabel) sessionLabel.textContent = sessionId ? `Session: ${phoneFirstLabel}` : 'No session selected';
     if (backLink) {
       const dashboardParams = new URLSearchParams();
       if (sessionId) dashboardParams.set('session', sessionId);

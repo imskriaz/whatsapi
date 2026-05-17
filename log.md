@@ -1,5 +1,17 @@
 # WhatsApi Rewrite Log
 
+## 2026-05-17 - API selector simplification and session label audit
+
+- fixed the standalone Automation builder header to display the WhatsApp phone number instead of the raw session id, with the session id only as a fallback
+- removed the visible category rail from the API Explorer selector modal, using the group dropdown and search as the endpoint picker controls
+- changed the API Explorer default endpoint to `POST /api/send`, and made the selected endpoint row itself open the selector modal
+- replaced more raw session-id labels in scheduled-message lists, automation/webhook log rows, and QR socket updates with phone-first labels
+- cache-busted the changed dashboard and automation assets
+- validation:
+  - `node --check automation/page.js`
+  - `node --check dashboard/app-overlays.js`
+  - `node --check dashboard/app-socket.js`
+  - `npm test`
 ## 2026-05-17 - Automation AI memory node
 
 - added an `AI Memory` automation node that loads saved pending follow-up context, compacts current or all flow memory, and exposes memory fields for downstream AI Module tools

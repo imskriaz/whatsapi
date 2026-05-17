@@ -3128,7 +3128,7 @@ mark.msg-search-highlight {
 
 .api-explorer-browser {
   display: grid;
-  grid-template-columns: minmax(180px, 218px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   min-height: 300px;
 }
@@ -3275,6 +3275,7 @@ mark.msg-search-highlight {
 
 .api-explorer-selector-bar .api-explorer-selected-summary {
   margin-bottom: 0;
+  cursor: pointer;
 }
 
 .api-explorer-selector-btn,
