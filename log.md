@@ -9,6 +9,8 @@
 - validation:
   - `node --check automation/page.js`
   - `node --check dashboard/app-sessions.js`
+  - Playwright smoke check: Automation session label opens the switcher, and API-only top session button opens a right-aligned picker inside the viewport
+  - `npm test`
 
 ## 2026-05-17 - WordPress trigger picker follow-up
 

@@ -3765,6 +3765,7 @@ mark.msg-search-highlight {
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  gap: 8px;
   flex-shrink: 0;
 }
 
@@ -5172,6 +5173,10 @@ mark.msg-search-highlight {
   flex-direction: column;
   z-index: 400;
   overflow: hidden;
+}
+
+.session-picker-popup-topbar {
+  z-index: 9300;
 }
 
 .session-picker-header {

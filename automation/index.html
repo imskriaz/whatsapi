@@ -9,8 +9,8 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
-    <link rel="stylesheet" href="/app/app.css?v=20260517-session-audit" />
-    <link rel="stylesheet" href="/automation/page.css?v=20260517-automation-phone" />
+    <link rel="stylesheet" href="/app/app.css?v=20260517-session-switch" />
+    <link rel="stylesheet" href="/automation/page.css?v=20260517-session-switch" />
     <link rel="icon" type="image/png" sizes="192x192" href="/app/icon-192.png" />
     <meta name="theme-color" content="#00a884" />
   </head>
@@ -22,8 +22,8 @@
           <span>Automation</span>
         </div>
         <div class="automation-topbar-actions">
-          <span id="automationSessionLabel" class="automation-session-label"></span>
-          <a id="automationBackLink" class="btn-secondary-sm automation-back-link" href="/">Back to dashboard</a>
+          <button id="automationSessionLabel" class="automation-session-label" type="button" title="Switch session"></button>
+          <a id="automationBackLink" class="btn-secondary-sm automation-back-link" href="/app">Back to dashboard</a>
         </div>
       </header>
       <main id="automationRoot" class="automation-root">
@@ -44,6 +44,6 @@
     <script src="/automation/nodes/registry.js"></script>
     <script src="/automation/nodes/index.js"></script>
     <script src="/automation/app-automation.js?v=20260517-automation-phone"></script>
-    <script src="/automation/page.js?v=20260517-automation-phone"></script>
+    <script src="/automation/page.js?v=20260517-session-switch"></script>
   </body>
 </html>

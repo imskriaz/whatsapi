@@ -1887,6 +1887,7 @@ function openSessionPickerPopup(anchorId = 'sidebarUserCard') {
   const popup = document.createElement('div');
   popup.id = 'sessionPickerPopup';
   popup.className = 'session-picker-popup';
+  if (anchorId === 'apiOnlySessionBtn') popup.classList.add('session-picker-popup-topbar');
 
   const header = document.createElement('div');
   header.className = 'session-picker-header';
@@ -2095,17 +2096,26 @@ function openSessionPickerPopup(anchorId = 'sidebarUserCard') {
     const rect = anchor.getBoundingClientRect();
     // For rail button (on the left side), open to the right; otherwise open below
     const isRail = anchorId === 'btnSessionManager';
+    const isTopbar = anchorId === 'apiOnlySessionBtn';
+    const popupWidth = Math.min(420, Math.max(280, window.innerWidth - 16));
     let top, left;
     if (isRail) {
       top = rect.top;
       left = rect.right + 8;
       if (top + 480 > window.innerHeight) top = Math.max(8, window.innerHeight - 488);
+      if (left + popupWidth > window.innerWidth) left = Math.max(8, window.innerWidth - popupWidth - 8);
+    } else if (isTopbar) {
+      top = rect.bottom + 6;
+      left = rect.right - popupWidth;
+      if (top + 480 > window.innerHeight) top = Math.max(8, rect.top - 486);
+      left = Math.max(8, Math.min(left, window.innerWidth - popupWidth - 8));
     } else {
       top = rect.bottom + 6;
       left = rect.left;
       if (top + 480 > window.innerHeight) top = Math.max(8, rect.top - 486);
-      if (left + 320 > window.innerWidth) left = Math.max(8, window.innerWidth - 328);
+      if (left + popupWidth > window.innerWidth) left = Math.max(8, window.innerWidth - popupWidth - 8);
     }
+    popup.style.width = popupWidth + 'px';
     popup.style.top = top + 'px';
     popup.style.left = left + 'px';
   }
