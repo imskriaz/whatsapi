@@ -1379,7 +1379,7 @@ async function buildApiExplorer(bodyEl, prefill = null) {
   const searchInput = document.createElement('input');
   searchInput.type = 'search';
   searchInput.className = 'api-explorer-search';
-  searchInput.placeholder = 'Search endpoint, path, group, or method';
+  searchInput.placeholder = 'Search endpoints';
   searchInput.autocomplete = 'off';
 
   const selectedSummary = document.createElement('div');
@@ -1851,11 +1851,10 @@ function renderApiOnlyWorkspace() {
     <div class="api-only-header">
       <div class="api-only-title">
         <div class="api-only-title-main">API Workspace</div>
-        <div class="api-only-title-sub">WhatsApp chat UI is disabled for this user. API access, schedules, and account tools remain available.</div>
       </div>
       <div class="api-only-top-menu" aria-label="API-only navigation">
-        <button type="button" id="apiOnlyMenuBtn" class="api-only-menu-trigger" aria-haspopup="menu" aria-expanded="false">
-          <i class="bi bi-grid-3x3-gap"></i> Menu
+        <button type="button" id="apiOnlyMenuBtn" class="api-only-menu-trigger" aria-label="Open menu" aria-haspopup="menu" aria-expanded="false">
+          <i class="bi bi-grid-3x3-gap"></i><span>Menu</span>
         </button>
       </div>
     </div>

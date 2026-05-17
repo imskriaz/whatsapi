@@ -5,11 +5,14 @@
 - compacted the API Explorer catalog with smaller category and endpoint rows, reduced spacing, and denser request controls
 - moved request body, response, snippets, and response history into a clearer request/response workspace that collapses cleanly on mobile
 - fixed API Explorer mobile overflow by removing fixed response width and tightening responsive grid behavior
+- balanced the compact API Explorer after mobile review by letting endpoint labels, selected paths, and route text wrap instead of clipping, increasing the mobile endpoint panel height, and shortening the search placeholder
+- simplified the API-only workspace header by removing the UI-disabled explanatory copy and keeping the mobile menu as a top-row icon action
 - cache-busted the dashboard CSS and API Explorer script URLs so the compact layout loads immediately after deploy
 - validation:
   - `node --check dashboard/app-overlays.js`
   - `npm test`
   - Playwright render check on `/app` confirmed compact desktop/mobile API Explorer layout and context-menu entry points
+  - Playwright UI-disabled super-admin render check at 1366x820 and 390x844 confirmed the API-only Explorer has visible message/send endpoint cards, no detected clipped labels/paths, balanced mobile category pills, one-row mobile header/menu, and zero leftover temporary QA users
 
 ## 2026-05-17 - Fetch command server restart
 
