@@ -516,7 +516,7 @@ function normalizeObjectTriggerEventType(objectType, eventType) {
   return flowObjectTriggerForEventType(concrete) === objectTriggerType ? concrete : fallback;
 }
 const FLOW_EVENT_OPTIONS = FLOW_NODE_TYPES
-  .filter((item) => item.type.startsWith('trigger_') && item.type !== 'trigger_event' && (!FLOW_OBJECT_TRIGGER_TYPES.has(item.type) || item.type === 'trigger_webhook'))
+  .filter((item) => item.type.startsWith('trigger_') && item.type !== 'trigger_event' && (!FLOW_OBJECT_TRIGGER_TYPES.has(item.type) || ['trigger_webhook', 'trigger_wordpress', 'trigger_buddypress', 'trigger_woocommerce'].includes(item.type)))
   .map((item) => ({ value: item.type, label: item.label, group: flowEventGroupForType(item.type) }));
 function appendFlowEventOptions(select, selectedValue = 'trigger_incoming_message', groupFilter = '') {
   select.innerHTML = '';

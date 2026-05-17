@@ -1,5 +1,11 @@
 # WhatsApi Rewrite Log
 
+## 2026-05-17 - WordPress trigger picker follow-up
+
+- exposed the new WordPress, BuddyPress, and WooCommerce object triggers in the Automation event selector instead of filtering them out with generic object triggers
+- validation:
+  - `node --check automation/app-automation.js`
+
 ## 2026-05-17 - WordPress automation event bridge
 
 - added server-side automation event intake for WordPress, WooCommerce, and BuddyPress sources at `/api/automation/events/:source`
