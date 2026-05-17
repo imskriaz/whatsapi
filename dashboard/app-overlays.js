@@ -1376,6 +1376,10 @@ async function buildApiExplorer(bodyEl, prefill = null) {
   const endpointToolbar = document.createElement('div');
   endpointToolbar.className = 'api-explorer-toolbar';
 
+  const groupSelect = document.createElement('select');
+  groupSelect.className = 'api-explorer-group-select';
+  groupSelect.setAttribute('aria-label', 'Filter endpoint group');
+
   const searchInput = document.createElement('input');
   searchInput.type = 'search';
   searchInput.className = 'api-explorer-search';
@@ -1388,9 +1392,9 @@ async function buildApiExplorer(bodyEl, prefill = null) {
   const endpointList = document.createElement('div');
   endpointList.className = 'api-explorer-endpoint-list';
 
+  endpointToolbar.appendChild(groupSelect);
   endpointToolbar.appendChild(searchInput);
   endpointPanel.appendChild(endpointToolbar);
-  endpointPanel.appendChild(selectedSummary);
   endpointPanel.appendChild(endpointList);
   browserWrap.appendChild(categoryRail);
   browserWrap.appendChild(endpointPanel);
@@ -1404,6 +1408,8 @@ async function buildApiExplorer(bodyEl, prefill = null) {
     .filter((cat) => cat.count > 0);
   const firstCategoryId = categoryStats[0]?.id || explorerEndpoints[0]?.__categoryId || 'start';
   let activeCategoryId = firstCategoryId;
+  let activeGroupFilter = '';
+  let selectorOverlayClose = null;
 
   function endpointMethodColor(method) {
     if (method === 'GET') return '#22c55e';
@@ -1444,11 +1450,37 @@ async function buildApiExplorer(bodyEl, prefill = null) {
       btn.title = cat.groupsText || cat.label;
       btn.onclick = () => {
         activeCategoryId = cat.id;
+        activeGroupFilter = '';
         renderCategoryRail();
+        renderGroupSelect();
         renderEndpointList();
       };
       categoryRail.appendChild(btn);
     });
+  }
+
+  function getGroupsForActiveCategory() {
+    return [...new Set(explorerEndpoints
+      .filter((ep) => ep.__categoryId === activeCategoryId)
+      .map((ep) => ep.group)
+      .filter(Boolean))];
+  }
+
+  function renderGroupSelect() {
+    const groups = getGroupsForActiveCategory();
+    if (activeGroupFilter && !groups.includes(activeGroupFilter)) activeGroupFilter = '';
+    groupSelect.innerHTML = '';
+    const allOpt = document.createElement('option');
+    allOpt.value = '';
+    allOpt.textContent = 'All groups';
+    groupSelect.appendChild(allOpt);
+    groups.forEach((group) => {
+      const opt = document.createElement('option');
+      opt.value = group;
+      opt.textContent = group;
+      groupSelect.appendChild(opt);
+    });
+    groupSelect.value = activeGroupFilter;
   }
 
   function renderEndpointList() {
@@ -1457,6 +1489,7 @@ async function buildApiExplorer(bodyEl, prefill = null) {
     const filtered = explorerEndpoints
       .map((ep, index) => ({ ep, index }))
       .filter(({ ep }) => ep.__categoryId === activeCategoryId)
+      .filter(({ ep }) => !activeGroupFilter || ep.group === activeGroupFilter)
       .filter(({ ep }) => {
         if (!query) return true;
         const haystack = `${ep.method} ${ep.path} ${ep.label} ${ep.group} ${ep.help || ''}`.toLowerCase();
@@ -1484,7 +1517,13 @@ async function buildApiExplorer(bodyEl, prefill = null) {
         `</span>` +
         `<span class="api-explorer-endpoint-label">${escapeHtml(ep.label)}</span>` +
         `<code>${escapeHtml(ep.path)}</code>`;
-      btn.onclick = () => activateEndpoint(index);
+      btn.onclick = () => {
+        activateEndpoint(index);
+        if (selectorOverlayClose) {
+          selectorOverlayClose();
+          selectorOverlayClose = null;
+        }
+      };
       endpointList.appendChild(btn);
     });
   }
@@ -1493,10 +1532,43 @@ async function buildApiExplorer(bodyEl, prefill = null) {
     if (!explorerEndpoints[index]) return;
     endpointSel.value = String(index);
     activeCategoryId = explorerEndpoints[index].__categoryId || activeCategoryId;
+    activeGroupFilter = explorerEndpoints[index].group || '';
     renderCategoryRail();
+    renderGroupSelect();
     renderEndpointList();
     onEndpointChange();
   }
+
+  const selectorBar = document.createElement('div');
+  selectorBar.className = 'api-explorer-selector-bar';
+  const selectorBtn = document.createElement('button');
+  selectorBtn.type = 'button';
+  selectorBtn.className = 'api-explorer-selector-btn';
+  selectorBtn.innerHTML = '<i class="bi bi-list-ul"></i><span>API Selector</span>';
+  selectorBar.appendChild(selectedSummary);
+  selectorBar.appendChild(selectorBtn);
+
+  function openApiSelectorModal() {
+    const { body, close } = _mkOverlay({
+      id: 'apiExplorerSelectorOverlay',
+      title: 'API Selector',
+      subtitle: 'Choose an endpoint by category, group, or search.',
+      wide: true,
+      zIndex: 9600,
+    });
+    selectorOverlayClose = close;
+    body.classList.add('api-explorer-selector-modal-body');
+    body.appendChild(browserWrap);
+    renderCategoryRail();
+    renderGroupSelect();
+    renderEndpointList();
+    const originalClose = selectorOverlayClose;
+    selectorOverlayClose = () => {
+      originalClose();
+      selectorOverlayClose = null;
+    };
+  }
+  selectorBtn.onclick = openApiSelectorModal;
 
   const pathParamsWrap = document.createElement('div');
   pathParamsWrap.className = 'api-explorer-path-params';
@@ -1528,6 +1600,19 @@ async function buildApiExplorer(bodyEl, prefill = null) {
   responsePre.className = 'mt-1 p-2 rounded small border border-secondary overflow-auto';
   responsePre.style.cssText = 'background:var(--bg-0);color:var(--text-1);max-height:220px;min-height:104px;min-width:0;font-size:11px';
   responsePre.textContent = 'Response will appear here...';
+
+  const rightTabButtons = new Map();
+  const rightTabPanels = new Map();
+  let activeRightTab = 'response';
+  function activateExplorerRightTab(id) {
+    activeRightTab = id || 'response';
+    rightTabButtons.forEach((btn, key) => {
+      btn.classList.toggle('is-active', key === activeRightTab);
+    });
+    rightTabPanels.forEach((panel, key) => {
+      panel.classList.toggle('is-active', key === activeRightTab);
+    });
+  }
 
   function extractPathParamNames(path) {
     return [...new Set([...String(path || '').matchAll(/\{([^}]+)\}/g)].map((match) => match[1]))];
@@ -1610,23 +1695,25 @@ async function buildApiExplorer(bodyEl, prefill = null) {
   // Response history (last 10 calls)
   const responseHistory = [];
   const historyEl = document.createElement('div');
-  historyEl.style.cssText = 'margin-top:4px';
+  historyEl.className = 'api-explorer-history-list';
 
   function renderHistory() {
     historyEl.innerHTML = '';
-    if (!responseHistory.length) return;
-    const histTitle = document.createElement('div');
-    histTitle.style.cssText = 'font-size:11px;color:var(--text-2);margin-bottom:4px';
-    histTitle.textContent = 'History (last 10)';
-    historyEl.appendChild(histTitle);
+    if (!responseHistory.length) {
+      const empty = document.createElement('div');
+      empty.className = 'api-explorer-tab-empty';
+      empty.textContent = 'No requests sent yet.';
+      historyEl.appendChild(empty);
+      return;
+    }
     [...responseHistory].reverse().forEach((h) => {
       const row = document.createElement('details');
-      row.style.cssText = 'border:1px solid var(--bg-3);border-radius:6px;margin-bottom:3px;';
+      row.className = 'api-explorer-history-item';
       const summary = document.createElement('summary');
-      summary.style.cssText = 'padding:4px 8px;font-size:11px;cursor:pointer;color:' + (h.ok ? '#00a884' : '#ef4444');
+      summary.style.cssText = 'color:' + (h.ok ? '#00a884' : '#ef4444');
       summary.textContent = `[${h.status}] ${h.method} ${h.path} - ${h.time}`;
       const pre = document.createElement('pre');
-      pre.style.cssText = 'background:var(--bg-0);color:var(--text-1);padding:8px;font-size:10px;overflow-x:auto;max-height:120px;margin:0;border-top:1px solid var(--bg-3)';
+      pre.className = 'api-explorer-history-pre';
       pre.textContent = h.text;
       row.appendChild(summary);
       row.appendChild(pre);
@@ -1666,8 +1753,10 @@ async function buildApiExplorer(bodyEl, prefill = null) {
       responseHistory.push({ status: res.status, ok: res.ok, method: ep.method, path, text: result, time: new Date().toLocaleTimeString() });
       if (responseHistory.length > 10) responseHistory.shift();
       renderHistory();
+      activateExplorerRightTab('response');
     } catch (err) {
       responsePre.textContent = 'Error: ' + (err.message || String(err));
+      activateExplorerRightTab('response');
     } finally {
       sendBtn.disabled = false;
       sendBtn.textContent = 'Send Request';
@@ -1690,7 +1779,7 @@ async function buildApiExplorer(bodyEl, prefill = null) {
   bodyEl.appendChild(swaggerLink);
   bodyEl.appendChild(divider);
   bodyEl.appendChild(endpointSel);
-  bodyEl.appendChild(browserWrap);
+  bodyEl.appendChild(selectorBar);
 
   const requestGrid = document.createElement('div');
   requestGrid.className = 'api-explorer-request-grid';
@@ -1703,9 +1792,35 @@ async function buildApiExplorer(bodyEl, prefill = null) {
   requestCol.appendChild(bodyLabel);
   requestCol.appendChild(bodyTa);
   requestCol.appendChild(sendBtn);
-  responseCol.appendChild(responseLabel);
-  responseCol.appendChild(responsePre);
-  responseCol.appendChild(historyEl);
+
+  const responseTabs = document.createElement('div');
+  responseTabs.className = 'api-explorer-tabs';
+  const responsePanels = document.createElement('div');
+  responsePanels.className = 'api-explorer-tab-panels';
+  function addRightTab(id, label, panel) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'api-explorer-tab-btn';
+    btn.textContent = label;
+    btn.onclick = () => activateExplorerRightTab(id);
+    responseTabs.appendChild(btn);
+    panel.classList.add('api-explorer-tab-panel');
+    responsePanels.appendChild(panel);
+    rightTabButtons.set(id, btn);
+    rightTabPanels.set(id, panel);
+  }
+
+  const responsePanel = document.createElement('div');
+  responsePanel.appendChild(responseLabel);
+  responsePanel.appendChild(responsePre);
+  const historyPanel = document.createElement('div');
+  historyPanel.appendChild(historyEl);
+  const snippetsPanel = document.createElement('div');
+  addRightTab('response', 'Response', responsePanel);
+  addRightTab('history', 'History', historyPanel);
+  addRightTab('snippets', 'Snippets', snippetsPanel);
+  responseCol.appendChild(responseTabs);
+  responseCol.appendChild(responsePanels);
   requestGrid.appendChild(requestCol);
   requestGrid.appendChild(responseCol);
   bodyEl.appendChild(requestGrid);
@@ -1795,10 +1910,18 @@ async function buildApiExplorer(bodyEl, prefill = null) {
 
   // Update snippets whenever endpoint or body changes
   searchInput.addEventListener('input', renderEndpointList);
+  groupSelect.addEventListener('change', () => {
+    activeGroupFilter = groupSelect.value || '';
+    renderEndpointList();
+  });
   endpointSel.addEventListener('change', () => {
     const ep = explorerEndpoints[getActiveEndpointIndex()];
-    if (ep) activeCategoryId = ep.__categoryId || activeCategoryId;
+    if (ep) {
+      activeCategoryId = ep.__categoryId || activeCategoryId;
+      activeGroupFilter = ep.group || '';
+    }
     renderCategoryRail();
+    renderGroupSelect();
     renderEndpointList();
     updateSnippet();
   });
@@ -1810,15 +1933,18 @@ async function buildApiExplorer(bodyEl, prefill = null) {
   if (prefillIndex >= 0) activateEndpoint(prefillIndex);
   else {
     renderCategoryRail();
+    renderGroupSelect();
     renderEndpointList();
     onEndpointChange();
   }
   updateSnippet();
 
-  responseCol.appendChild(snippetHeader);
-  responseCol.appendChild(snippetTabs);
-  responseCol.appendChild(snippetPre);
-  responseCol.appendChild(snippetCopyBtn);
+  snippetsPanel.appendChild(snippetHeader);
+  snippetsPanel.appendChild(snippetTabs);
+  snippetsPanel.appendChild(snippetPre);
+  snippetsPanel.appendChild(snippetCopyBtn);
+  renderHistory();
+  activateExplorerRightTab('response');
 }
 
 function renderApiOnlyWorkspace() {
