@@ -1151,6 +1151,27 @@ function createUiPurgeFixtureDb() {
     });
   });
 
+  await runTest('automation AI response parser repairs common LLM JSON wrappers', async () => {
+    await withRuntime(async (runtime) => {
+      const fenced = runtime.parseAutomationAiResponseText([
+        'Sure, here is the result:',
+        '```json',
+        "{ route: 'ask_followup', type: 'membership_help', reply: 'Please share your batch.', missing: { fields: ['batch',], count: 1, }, }",
+        '```',
+      ].join('\n'));
+      assert.deepStrictEqual(fenced, {
+        route: 'ask_followup',
+        type: 'membership_help',
+        reply: 'Please share your batch.',
+        missing: { fields: ['batch'], count: 1 },
+      });
+
+      const arrayWrapped = runtime.parseAutomationAiResponseText('Before [{"type":"job_search",},] after');
+      assert.deepStrictEqual(arrayWrapped, [{ type: 'job_search' }]);
+      assert.strictEqual(runtime.parseAutomationAiResponseText('plain text only', null), null);
+    });
+  });
+
   await runTest('automation AI module validation accepts structured task instead of prompt', async () => {
     const definition = automationRoutes._test.normalizeFlowDefinition({
       nodes: [

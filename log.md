@@ -13,6 +13,7 @@
 - added a WordPress plugin under `wp/whatsapi` with settings, API client helpers, a contact shortcode, and WordPress/WooCommerce/BuddyPress action dispatchers
 - made the plugin include the configured default `sessionId` in structured event payloads and support `/api/automation/events/{source}` endpoint routing
 - added a WordPress-side Flow Builder screen that saves simple WordPress/BuddyPress/WooCommerce trigger flows into the app via `/api/automation/flows`, so they appear in the main Automation screen
+- added Flow Builder controls to push sample events and source-specific sync snapshots into the app automation event intake
 - validation:
   - `node --check api/whatsapp/runtime.js`
   - `node --check automation/app-automation.js`
@@ -28,6 +29,7 @@
 ## 2026-05-17 - AI module prompt budgeting
 
 - optimized AI Module prompts with minified tool payloads, context/memory character budgets, token estimates, and stricter provider-neutral JSON contracts for reliable LLM output
+- hardened AI response JSON parsing for common provider drift such as fenced output, prose wrappers, trailing commas, unquoted keys, and simple single-quoted strings
 - exposed prompt budget and compacting controls on AI Generate, AI Module, and the legacy AI node definitions
 - validation:
   - `node --check api/whatsapp/runtime.js`
@@ -14944,6 +14946,7 @@ Result:
 
 - changed [api/ui/app-shell.js](/e:/Projects/whatsapi/api/ui/app-shell.js) so `/` renders a public WhatsApi sales landing page, while tokenized root links still open the app shell and `/app` remains the dashboard route
 - added [dashboard/landing.html](/e:/Projects/whatsapi/dashboard/landing.html), [public/landing.css](/e:/Projects/whatsapi/public/landing.css), and [public/landing.js](/e:/Projects/whatsapi/public/landing.js) with a professional package-sales page covering promotions, feature matrix, automation workflow, WordPress integration, launch package pricing, FAQ, and purchase-request interaction
+- added landing-page SEO/social metadata, software JSON-LD, an included-in-license comparison table, and a generated purchase brief that buyers can copy after choosing a package
 - updated [public/manifest.json](/e:/Projects/whatsapi/public/manifest.json) and [README.md](/e:/Projects/whatsapi/README.md) so installed shortcuts and setup docs point dashboard users to `/app`
 - validation:
   - `node --check api/ui/app-shell.js`

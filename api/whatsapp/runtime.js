@@ -474,22 +474,44 @@ function safeAutomationJson(value) {
 function parseAutomationJson(value, fallback = null) {
   const text = trimAutomationText(value);
   if (!text) return fallback;
+  const tryParse = (candidate) => {
+    const raw = trimAutomationText(candidate).replace(/^\uFEFF/, '');
+    if (!raw) return undefined;
+    const repairs = [
+      raw,
+      raw.replace(/,\s*([}\]])/g, '$1'),
+      raw
+        .replace(/,\s*([}\]])/g, '$1')
+        .replace(/([{,]\s*)([A-Za-z_$][\w$-]*)\s*:/g, '$1"$2":'),
+      raw
+        .replace(/,\s*([}\]])/g, '$1')
+        .replace(/([{,]\s*)([A-Za-z_$][\w$-]*)\s*:/g, '$1"$2":')
+        .replace(/'([^'\\]*(?:\\.[^'\\]*)*)'/g, (_match, inner) => `"${inner.replace(/"/g, '\\"')}"`),
+    ];
+    for (const repaired of repairs) {
+      try { return JSON.parse(repaired); } catch {}
+    }
+    return undefined;
+  };
   try {
     return JSON.parse(text);
   } catch {
     const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
     if (fenced?.[1]) {
-      try { return JSON.parse(fenced[1].trim()); } catch {}
+      const parsed = tryParse(fenced[1]);
+      if (parsed !== undefined) return parsed;
     }
     const firstObject = text.indexOf('{');
     const lastObject = text.lastIndexOf('}');
-    if (firstObject >= 0 && lastObject > firstObject) {
-      try { return JSON.parse(text.slice(firstObject, lastObject + 1)); } catch {}
-    }
     const firstArray = text.indexOf('[');
     const lastArray = text.lastIndexOf(']');
-    if (firstArray >= 0 && lastArray > firstArray) {
-      try { return JSON.parse(text.slice(firstArray, lastArray + 1)); } catch {}
+    const candidates = [];
+    if (firstObject >= 0 && lastObject > firstObject) candidates.push({ index: firstObject, text: text.slice(firstObject, lastObject + 1) });
+    if (firstArray >= 0 && lastArray > firstArray) candidates.push({ index: firstArray, text: text.slice(firstArray, lastArray + 1) });
+    candidates.sort((a, b) => a.index - b.index);
+    for (const candidate of candidates) {
+      const parsed = tryParse(candidate.text);
+      if (parsed !== undefined) return parsed;
     }
     return fallback;
   }
@@ -11271,6 +11293,10 @@ class SessionRuntime {
 
   buildAutomationAiModuleRequest(context = {}, nodeData = {}) {
     return buildAutomationAiModuleRequest(context, nodeData);
+  }
+
+  parseAutomationAiResponseText(value, fallback = null) {
+    return parseAutomationJson(value, fallback);
   }
 
   getAutomationAiConfig(context = {}) {
