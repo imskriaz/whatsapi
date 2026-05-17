@@ -1,5 +1,18 @@
 # WhatsApi Rewrite Log
 
+## 2026-05-17 - Automation AI memory node
+
+- added an `AI Memory` automation node that loads saved pending follow-up context, compacts current or all flow memory, and exposes memory fields for downstream AI Module tools
+- let AI Module requests consume memory outputs from `memorySummary` / `memoryContext` without sending retained raw payloads into the prompt
+- kept the memory helper from clearing pending follow-up completion by treating it like other non-terminal AI/support actions
+- validation:
+  - `node --check api/whatsapp/runtime.js`
+  - `node --check automation/routes.js`
+  - `node --check automation/app-automation.js`
+  - `node --check automation/nodes/action_ai_memory.js`
+  - `node --check test/automation.test.js`
+  - `npm test`
+
 ## 2026-05-17 - Phone-first session labels sweep
 
 - changed remaining dashboard settings, session detail, admin permission, magic-link, webhook-log, and live-event session labels to prefer the WhatsApp phone number and fall back to the raw session id only when no phone is known

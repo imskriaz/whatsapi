@@ -379,6 +379,7 @@ const FLOW_OBJECT_ACTION_TYPES = new Set([
   'action_db',
   'action_contact_lookup',
   'action_clear_pending_context',
+  'action_ai_memory',
   'action_ai_generate',
   'action_ai',
   'action_ai_module',
@@ -3985,6 +3986,8 @@ function mountAutomationFlowBuilder(root) {
         aiTools: { label: 'Tools', placeholder: 'context,compact,memory,transform,schema', help: 'Comma-separated internal tools used before the AI request.' },
         aiDryRun: { label: 'Try AI / Preview', placeholder: 'false', options: ['false', 'true'], defaultValue: 'false', help: 'When true, builds the AI request and logs the compacted prompt without calling the provider or requiring an API key.' },
         memory: { label: 'Memory', placeholder: '{pendingContext} or compact memory JSON', multiline: true },
+        memoryMode: { label: 'Memory Mode', placeholder: 'current', options: ['current', 'all'], defaultValue: 'current', help: 'Use all to expose every saved context for this flow, chat, and sender.' },
+        includeAllMemory: { label: 'Include All Memory', placeholder: 'false', options: ['false', 'true'], defaultValue: 'false' },
         transform: { label: 'Transform', placeholder: 'trim, normalize_whitespace', multiline: true, help: 'Deterministic text transforms before AI runs.' },
         outputFields: { label: 'Output Fields', placeholder: 'type\npriority\ncontactPhone=responseFirst.contact.phone', multiline: true, help: 'Optional visible output names for AI JSON. Use fieldName or fieldName=responseJson.path.' },
       context: { label: 'Context', placeholder: 'Runtime data, JSON, or instructions', multiline: true },
@@ -4995,6 +4998,10 @@ function mountAutomationFlowBuilder(root) {
       inputs: ['aiProvider', 'apiKey', ...(automationAiProvider(nodeData) === 'cloudflare' ? ['accountId'] : []), 'model', 'responseFormat', 'maxTokens', 'temperature', 'mode', 'task', 'text', 'context', 'memory', 'transform', 'schema', 'aiTools', 'aiDryRun', 'outputFields'],
       outputs: [...new Set([...automationAiOutputFields(nodeData), 'aiModule', 'aiTools', 'compactContext', 'memorySummary', 'transformedText', 'promptChars'])],
     };
+    if (nodeType === 'action_ai_memory') return {
+      inputs: ['memoryMode', 'contextKey', 'includeAllMemory', 'text', 'transform'],
+      outputs: ['result', 'error', 'memory', 'memorySummary', 'memoryContext', 'memoryContexts', 'memoryData', 'memoryType', 'memoryRoute', 'memoryMissing', 'memoryText', 'memoryContextKey', 'memoryCount', 'hasMemory', 'compactContext', 'transformedText'],
+    };
     if (nodeType === 'action_ai_classify') return {
       inputs: ['apiKey', 'model', 'text', 'prompt', 'outputFields'],
       outputs: automationAiOutputFields(nodeData),
@@ -5052,6 +5059,7 @@ function mountAutomationFlowBuilder(root) {
     }
     if (nodeType === 'action_ai_generate' || nodeType === 'action_ai') return ['apiKey', ...(automationAiProvider(nodeData) === 'cloudflare' ? ['accountId'] : []), 'prompt'];
     if (nodeType === 'action_ai_module') return ['apiKey', ...(automationAiProvider(nodeData) === 'cloudflare' ? ['accountId'] : []), 'task'];
+    if (nodeType === 'action_ai_memory') return [];
     if (nodeType === 'action_chat') return fieldsForChatAction(modeValue(nodeData, 'chatAction')).filter((field) => !['reaction', 'targetChatId', 'muteUntil', 'duration', 'label'].includes(field));
     if (nodeType === 'action_presence') return ['chatId', 'presenceAction'];
     if (nodeType === 'action_group') return fieldsForGroupAction(modeValue(nodeData, 'groupAction')).filter((field) => field !== 'participants');
@@ -5078,6 +5086,7 @@ function mountAutomationFlowBuilder(root) {
       action_http: ['url'],
       action_contact_lookup: ['sender'],
       action_clear_pending_context: [],
+      action_ai_memory: [],
       action_db: ['operation', 'table', 'values', 'valuesJson', 'whereJson', 'conflictFields', 'limit', 'dbActions'],
       action_ai_generate: ['apiKey', 'prompt'],
       action_ai: ['apiKey', 'prompt'],
@@ -5862,6 +5871,8 @@ function mountAutomationFlowBuilder(root) {
       aiTools: { label: 'Tools', placeholder: 'context,compact,memory,transform,schema', help: 'Comma-separated internal tools used before the AI request.' },
       aiDryRun: { label: 'Try AI / Preview', placeholder: 'false', options: ['false', 'true'], help: 'When true, builds the AI request and logs the compacted prompt without calling the provider or requiring an API key.' },
       memory: { label: 'Memory', placeholder: '{pendingContext} or compact memory JSON', multiline: true },
+      memoryMode: { label: 'Memory Mode', placeholder: 'current', options: ['current', 'all'], help: 'Use all to expose every saved context for this flow, chat, and sender.' },
+      includeAllMemory: { label: 'Include All Memory', placeholder: 'false', options: ['false', 'true'] },
       transform: { label: 'Transform', placeholder: 'trim, normalize_whitespace', multiline: true, help: 'Deterministic text transforms before AI runs.' },
       targetChatId: { label: 'Forward To', placeholder: 'Comma-separated JIDs/phones supported' },
       muteUntil: { label: 'Mute For (ms)', placeholder: '3600000', type: 'number' },

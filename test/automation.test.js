@@ -1142,6 +1142,96 @@ function createUiPurgeFixtureDb() {
     assert.ok(fields.includes('promptChars'));
   });
 
+  await runTest('automation AI memory node compacts saved context for module tools', async () => {
+    await withPendingContextDb(async () => {
+      await withRuntime(async (runtime) => {
+        const flowId = 91101;
+        const scope = {
+          flowId,
+          chatId: '8801000000101@s.whatsapp.net',
+          sender: '8801000000101@s.whatsapp.net',
+          phone: '8801000000101',
+        };
+        runtime.saveAutomationPendingContext(flowId, { ...scope, contextKey: 'blood_request' }, {
+          flowId,
+          route: 'ask_followup',
+          type: 'blood_request',
+          responseJson: {
+            route: 'ask_followup',
+            type: 'blood_request',
+            data: { bloodGroup: 'O Positive' },
+            missing: { fields: ['location'], count: 1 },
+            reply: 'Which location should I use?',
+          },
+          data: { bloodGroup: 'O Positive' },
+          missing: { fields: ['location'], count: 1 },
+          originalText: 'Need O positive blood',
+          rawMessage: { message: 'raw should stay out of compact memory' },
+        });
+        runtime.saveAutomationPendingContext(flowId, { ...scope, contextKey: 'membership' }, {
+          flowId,
+          route: 'ask_followup',
+          type: 'membership_help',
+          responseJson: {
+            route: 'ask_followup',
+            type: 'membership_help',
+            missing: { fields: ['batch'], count: 1 },
+          },
+          missing: { fields: ['batch'], count: 1 },
+          originalText: 'Need membership help',
+        });
+
+        const result = await runtime.executeAutomationNode({
+          id: 'memory',
+          type: 'action_ai_memory',
+          data: {
+            label: 'AI Memory',
+            contextKey: 'blood_request',
+            memoryMode: 'all',
+            text: '  Dhaka   tomorrow  ',
+            transform: 'trim, normalize_whitespace',
+          },
+        }, scope, {});
+
+        assert.strictEqual(result.pass, true);
+        assert.strictEqual(result.producedOutputs.hasMemory, true);
+        assert.strictEqual(result.producedOutputs.memoryType, 'blood_request');
+        assert.strictEqual(result.producedOutputs.memoryRoute, 'ask_followup');
+        assert.strictEqual(result.producedOutputs.memoryContextKey, 'blood_request');
+        assert.strictEqual(result.producedOutputs.memoryCount, 2);
+        assert.strictEqual(result.producedOutputs.transformedText, 'Dhaka tomorrow');
+        assert.deepStrictEqual(result.producedOutputs.memoryData, { bloodGroup: 'O Positive' });
+        assert.ok(result.producedOutputs.memoryContexts.membership);
+        assert.ok(!JSON.stringify(result.producedOutputs.memorySummary).includes('raw should stay out'));
+
+        const request = runtime.buildAutomationAiModuleRequest({
+          ...scope,
+          text: 'Dhaka tomorrow',
+          task: 'Use the saved follow-up memory to continue the request.',
+          aiTools: 'context,memory,schema',
+          schema: 'route:string\ntype:string\nreply:string',
+          memorySummary: result.producedOutputs.memorySummary,
+        });
+        assert.ok(request.prompt.includes('O Positive'));
+        assert.ok(!request.prompt.includes('raw should stay out'));
+      });
+    });
+  });
+
+  await runTest('automation AI memory node validates without provider settings', async () => {
+    const definition = automationRoutes._test.normalizeFlowDefinition({
+      nodes: [
+        { id: 'incoming', type: 'trigger_incoming_message', data: { label: 'Incoming' } },
+        { id: 'memory', type: 'action_ai_memory', data: { label: 'AI Memory', memoryMode: 'current' } },
+      ],
+      edges: [{ from: 'incoming', to: 'memory' }],
+    });
+    assert.deepStrictEqual(automationRoutes._test.validateAutomationDefinition(definition), []);
+    const fields = automationRoutes._test.flowNodeFields('action_ai_memory', definition.nodes[1].data);
+    assert.ok(fields.includes('memorySummary'));
+    assert.ok(fields.includes('hasMemory'));
+  });
+
   await runTest('automation AI dry run previews module and promptless generate without provider key', async () => {
     const definition = automationRoutes._test.normalizeFlowDefinition({
       nodes: [

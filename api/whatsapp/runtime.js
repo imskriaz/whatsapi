@@ -1270,7 +1270,7 @@ const AUTOMATION_PENDING_TOPIC_STOPWORDS = new Set([
 const AUTOMATION_PENDING_EXPLICIT_NEW_TOPIC_RE = /\b(?:forget|ignore|cancel|clear|start\s+over|new\s+(?:request|topic|question)|different\s+(?:request|topic|question)|another\s+(?:thing|request|topic|question)|unrelated|not\s+that|instead)\b/i;
 const AUTOMATION_PENDING_STANDALONE_INTENT_RE = /\b(?:apply|book|buy|cancel|change|create|donor|event|explain|find|job|join|membership|price|register|search|service|tell|update|what|when|where|why|how)\b/i;
 const AUTOMATION_AI_GENERATE_ACTIONS = new Set(['action_ai_generate', 'action_ai', 'action_ai_module']);
-const AUTOMATION_PENDING_COMPLETION_SKIP_ACTIONS = new Set(['action_ai_generate', 'action_ai', 'action_ai_module', 'action_ai_classify', 'action_delay', 'action_presence', 'action_contact_lookup']);
+const AUTOMATION_PENDING_COMPLETION_SKIP_ACTIONS = new Set(['action_ai_generate', 'action_ai', 'action_ai_module', 'action_ai_memory', 'action_ai_classify', 'action_delay', 'action_presence', 'action_contact_lookup']);
 
 function automationTopicTokens(...values) {
   const tokens = new Set();
@@ -1661,7 +1661,25 @@ const AUTOMATION_AI_MODULE_OUTPUT_FIELDS = [
   'transformedText',
   'promptChars',
 ];
-const AUTOMATION_AI_RESERVED_OUTPUT_FIELDS = new Set(AUTOMATION_AI_MODULE_OUTPUT_FIELDS);
+const AUTOMATION_AI_MEMORY_OUTPUT_FIELDS = [
+  'result',
+  'error',
+  'memory',
+  'memorySummary',
+  'memoryContext',
+  'memoryContexts',
+  'memoryData',
+  'memoryType',
+  'memoryRoute',
+  'memoryMissing',
+  'memoryText',
+  'memoryContextKey',
+  'memoryCount',
+  'hasMemory',
+  'compactContext',
+  'transformedText',
+];
+const AUTOMATION_AI_RESERVED_OUTPUT_FIELDS = new Set([...AUTOMATION_AI_MODULE_OUTPUT_FIELDS, ...AUTOMATION_AI_MEMORY_OUTPUT_FIELDS]);
 const AUTOMATION_AI_AUTO_OUTPUT_RESERVED_FIELDS = new Set([
   ...AUTOMATION_AI_BASE_OUTPUT_FIELDS,
   'chatId',
@@ -2059,7 +2077,7 @@ function buildAutomationAiModuleRequest(context = {}, nodeData = {}) {
       flowVariables: context.flowVariables,
     })
     : {};
-  const rawMemory = context.memory || nodeData.memory || context.pendingContext || null;
+  const rawMemory = context.memory || nodeData.memory || context.memorySummary || context.memoryContext || context.pendingContext || context.pendingContexts || null;
   const memorySummary = tools.includes('memory')
     ? automationAiCompactValue(rawMemory || {
       pendingContext: context.pendingContext,
@@ -2105,6 +2123,72 @@ function buildAutomationAiModuleRequest(context = {}, nodeData = {}) {
     },
     compactContext: contextSnapshot,
     memorySummary,
+    transformedText: transformed.text,
+  };
+}
+
+function automationAiMemoryMode(value = '') {
+  const mode = trimAutomationText(value).toLowerCase().replace(/[\s-]+/g, '_');
+  if (['all', 'every', 'contexts', 'all_contexts', 'history'].includes(mode)) return 'all';
+  return 'current';
+}
+
+function automationAiMemoryText(memory = null) {
+  if (!memory || typeof memory !== 'object') return '';
+  return trimAutomationText(
+    memory.reply
+    || memory.responseJson?.reply
+    || memory.responseText
+    || memory.originalText
+    || memory.text
+    || '',
+  );
+}
+
+function buildAutomationAiMemoryOutput(context = {}, nodeData = {}, pendingContext = null, pendingContexts = {}) {
+  const mode = automationAiMemoryMode(context.memoryMode || nodeData.memoryMode || context.mode || nodeData.mode);
+  const includeAll = mode === 'all' || automationTruthy(context.includeAllMemory || nodeData.includeAllMemory || context.allMemory || nodeData.allMemory);
+  const selectedMemory = pendingContext || (context.pendingContext && typeof context.pendingContext === 'object' ? context.pendingContext : null);
+  const sourceContexts = pendingContexts && typeof pendingContexts === 'object' ? pendingContexts : {};
+  const contexts = includeAll
+    ? sourceContexts
+    : (selectedMemory ? { [normalizeAutomationContextKey(selectedMemory.contextKey || context.contextKey || nodeData.contextKey || 'default')]: selectedMemory } : {});
+  const sourceText = trimAutomationText(context.text || context.message || context.caption || context.value || '');
+  const transformed = trimAutomationText(context.transform || nodeData.transform)
+    ? automationAiApplyTextTransforms(sourceText, context.transform || nodeData.transform)
+    : { text: sourceText, applied: [] };
+  const memorySummary = selectedMemory ? automationAiCompactValue(selectedMemory) : null;
+  const memoryContexts = automationAiCompactValue(contexts);
+  const memoryData = selectedMemory?.data || selectedMemory?.responseJson?.data || null;
+  const memoryContextKey = normalizeAutomationContextKey(selectedMemory?.contextKey || context.contextKey || nodeData.contextKey || 'default');
+  const memoryCount = Object.keys(contexts || {}).length;
+  const compactContext = automationAiCompactValue({
+    text: transformed.text || sourceText,
+    chatId: context.chatId,
+    sender: context.sender,
+    senderDirectJid: context.senderDirectJid,
+    phone: context.phone,
+    isGroup: context.isGroup,
+    flowId: context.flowId || selectedMemory?.flowId,
+    contextKey: memoryContextKey,
+    memory: memorySummary,
+    ...(includeAll ? { memoryContexts } : {}),
+  });
+  return {
+    result: selectedMemory ? `memory ${trimAutomationText(selectedMemory.type || selectedMemory.route || memoryContextKey)}` : 'no memory',
+    memory: memorySummary,
+    memorySummary,
+    memoryContext: memorySummary,
+    memoryContexts,
+    memoryData,
+    memoryType: trimAutomationText(selectedMemory?.type || selectedMemory?.responseJson?.type || ''),
+    memoryRoute: trimAutomationText(selectedMemory?.route || selectedMemory?.responseJson?.route || ''),
+    memoryMissing: selectedMemory?.missing || selectedMemory?.responseJson?.missing || null,
+    memoryText: automationAiMemoryText(selectedMemory),
+    memoryContextKey,
+    memoryCount,
+    hasMemory: Boolean(selectedMemory),
+    compactContext,
     transformedText: transformed.text,
   };
 }
@@ -12367,6 +12451,22 @@ class SessionRuntime {
       }, true, clearedCount > 0
         ? (clearAll ? 'pending follow-up contexts cleared' : 'pending follow-up cleared')
         : 'no pending follow-up context');
+    }
+
+    if (type === 'action_ai_memory') {
+      const flowId = Number(context.flowId || context.pendingContext?.flowId || 0) || 0;
+      if (!flowId) return done({ error: 'flowId is required', hasMemory: false }, false, 'missing flowId');
+      const scope = { ...context, allowPendingContextFallback: true };
+      const pendingContext = this.getAutomationPendingContext(flowId, scope);
+      const pendingContexts = this.getAutomationPendingContexts(flowId, scope);
+      const memoryOutput = buildAutomationAiMemoryOutput(context, nodeData, pendingContext, pendingContexts);
+      const stages = [
+        { stage: 'resolve_input', status: 'ok', detail: `flow ${flowId}; context ${memoryOutput.memoryContextKey}; ${Object.keys(this.buildAutomationResolvedInputRows(node, context)).length} configured field(s)` },
+        { stage: 'load_memory', status: memoryOutput.hasMemory ? 'ok' : 'skipped', detail: memoryOutput.hasMemory ? `loaded ${memoryOutput.memoryCount} compact context(s)` : 'no saved pending context matched this chat and sender' },
+        { stage: 'compact_memory', status: 'ok', detail: `produced compact memory fields for downstream AI tools` },
+        { stage: 'produce_output', status: 'ok', detail: `produced ${Object.keys(memoryOutput).length} own field(s)` },
+      ];
+      return done(memoryOutput, true, memoryOutput.result, stages);
     }
 
     if (AUTOMATION_AI_GENERATE_ACTIONS.has(type)) {
