@@ -44,9 +44,11 @@ class WhatsApi_Flow_Builder {
 		add_action('admin_menu', array($this, 'add_page'));
 		add_action('admin_enqueue_scripts', array($this, 'enqueue_assets'));
 		add_action('wp_ajax_whatsapi_flow_list', array($this, 'ajax_list'));
+		add_action('wp_ajax_whatsapi_flow_catalog', array($this, 'ajax_catalog'));
 		add_action('wp_ajax_whatsapi_flow_create', array($this, 'ajax_create'));
 		add_action('wp_ajax_whatsapi_flow_update', array($this, 'ajax_update'));
 		add_action('wp_ajax_whatsapi_flow_delete', array($this, 'ajax_delete'));
+		add_action('wp_ajax_whatsapi_flow_push_event', array($this, 'ajax_push_event'));
 	}
 
 	/**
@@ -133,11 +135,35 @@ class WhatsApi_Flow_Builder {
 							</label>
 							<label>
 								<span><?php echo esc_html__('WhatsApp recipient', 'whatsapi'); ?></span>
-								<input type="text" name="chatId" placeholder="8801xxxxxxxxx" required />
+								<input type="text" name="chatId" placeholder="8801xxxxxxxxx" />
 							</label>
 							<label>
 								<span><?php echo esc_html__('Message template', 'whatsapi'); ?></span>
-								<textarea name="message" rows="5" required>New {{source}} event: {{summary}}</textarea>
+								<textarea name="message" rows="5">New {{source}} event: {{summary}}</textarea>
+							</label>
+							<label>
+								<span><?php echo esc_html__('Action node', 'whatsapi'); ?></span>
+								<select name="actionType">
+									<option value="send_message"><?php echo esc_html__('Send WhatsApp message', 'whatsapi'); ?></option>
+									<option value="call_api"><?php echo esc_html__('Call API / webhook', 'whatsapi'); ?></option>
+								</select>
+							</label>
+							<label data-action-field="call_api">
+								<span><?php echo esc_html__('API method', 'whatsapi'); ?></span>
+								<select name="httpMethod">
+									<option value="POST">POST</option>
+									<option value="PUT">PUT</option>
+									<option value="PATCH">PATCH</option>
+									<option value="GET">GET</option>
+								</select>
+							</label>
+							<label data-action-field="call_api">
+								<span><?php echo esc_html__('API URL', 'whatsapi'); ?></span>
+								<input type="url" name="httpUrl" placeholder="https://example.com/webhook" />
+							</label>
+							<label data-action-field="call_api">
+								<span><?php echo esc_html__('API body template', 'whatsapi'); ?></span>
+								<textarea name="httpBody" rows="5">{ "source": "{{source}}", "event": "{{event}}", "summary": "{{summary}}" }</textarea>
 							</label>
 							<label class="whatsapi-flow-checkbox">
 								<input type="checkbox" name="enabled" value="1" checked />
@@ -150,6 +176,8 @@ class WhatsApi_Flow_Builder {
 							</div>
 							<div class="whatsapi-flow-actions">
 								<button type="submit" class="button button-primary"><?php echo esc_html__('Save to app', 'whatsapi'); ?></button>
+								<button type="button" class="button" data-action="push-sample"><?php echo esc_html__('Push sample event', 'whatsapi'); ?></button>
+								<button type="button" class="button" data-action="push-sync"><?php echo esc_html__('Sync current data', 'whatsapi'); ?></button>
 								<button type="button" class="button button-link-delete" data-action="delete-flow"><?php echo esc_html__('Delete', 'whatsapi'); ?></button>
 							</div>
 						</form>
@@ -169,6 +197,17 @@ class WhatsApi_Flow_Builder {
 		$this->require_ajax_access();
 		$session_id = $this->settings->get('session_id', '');
 		$response   = $this->api_client->request('GET', '/api/automation/flows', array('sessionId' => $session_id));
+		wp_send_json($response);
+	}
+
+	/**
+	 * Return app automation node catalog.
+	 *
+	 * @return void
+	 */
+	public function ajax_catalog() {
+		$this->require_ajax_access();
+		$response = $this->api_client->request('GET', '/api/automation/nodes');
 		wp_send_json($response);
 	}
 
@@ -218,6 +257,42 @@ class WhatsApi_Flow_Builder {
 	}
 
 	/**
+	 * Push a sample or sync event to the app automation runtime.
+	 *
+	 * @return void
+	 */
+	public function ajax_push_event() {
+		$this->require_ajax_access();
+
+		$source = isset($_POST['source']) ? sanitize_key(wp_unslash($_POST['source'])) : 'wordpress';
+		$mode   = isset($_POST['mode']) ? sanitize_key(wp_unslash($_POST['mode'])) : 'sample';
+		if (!in_array($source, array('wordpress', 'buddypress', 'woocommerce'), true)) {
+			$source = 'wordpress';
+		}
+		if (!in_array($mode, array('sample', 'sync'), true)) {
+			$mode = 'sample';
+		}
+
+		$options = $this->settings->get_options();
+		$payload = 'sync' === $mode
+			? WhatsApi_Sync::build_sync_payload($source, $options['session_id'])
+			: $this->build_sample_payload($source, $options['session_id']);
+
+		$response = $this->api_client->request('POST', '/api/automation/events/' . $source, $payload);
+		WhatsApi_Delivery_Log::add(
+			'push',
+			$source,
+			$payload['summary'],
+			$response,
+			array(
+				'mode'  => $mode,
+				'event' => $payload['event'],
+			)
+		);
+		wp_send_json($response);
+	}
+
+	/**
 	 * Verify current AJAX request.
 	 *
 	 * @return void
@@ -240,6 +315,10 @@ class WhatsApi_Flow_Builder {
 		$trigger_type = isset($_POST['triggerType']) ? sanitize_key(wp_unslash($_POST['triggerType'])) : 'trigger_wordpress';
 		$chat_id      = isset($_POST['chatId']) ? sanitize_text_field(wp_unslash($_POST['chatId'])) : '';
 		$message      = isset($_POST['message']) ? sanitize_textarea_field(wp_unslash($_POST['message'])) : '';
+		$action_type  = isset($_POST['actionType']) ? sanitize_key(wp_unslash($_POST['actionType'])) : 'send_message';
+		$http_method  = isset($_POST['httpMethod']) ? sanitize_text_field(wp_unslash($_POST['httpMethod'])) : 'POST';
+		$http_url     = isset($_POST['httpUrl']) ? esc_url_raw(wp_unslash($_POST['httpUrl'])) : '';
+		$http_body    = isset($_POST['httpBody']) ? sanitize_textarea_field(wp_unslash($_POST['httpBody'])) : '';
 		$enabled      = !empty($_POST['enabled']);
 		$revision     = isset($_POST['revision']) ? sanitize_text_field(wp_unslash($_POST['revision'])) : '';
 
@@ -252,7 +331,7 @@ class WhatsApi_Flow_Builder {
 			'name'       => $name,
 			'enabled'    => $enabled,
 			'revision'   => $revision,
-			'definition' => $this->build_definition($trigger_type, $chat_id, $message),
+			'definition' => $this->build_definition($trigger_type, $chat_id, $message, $action_type, $http_method, $http_url, $http_body),
 		);
 	}
 
@@ -264,7 +343,35 @@ class WhatsApi_Flow_Builder {
 	 * @param string $message Message template.
 	 * @return array
 	 */
-	private function build_definition($trigger_type, $chat_id, $message) {
+	private function build_definition($trigger_type, $chat_id, $message, $action_type = 'send_message', $http_method = 'POST', $http_url = '', $http_body = '') {
+		$action_node = array(
+			'id'   => 'send_message',
+			'type' => 'action_send',
+			'x'    => 430,
+			'y'    => 140,
+			'data' => array(
+				'label'       => __('Send message', 'whatsapi'),
+				'contentType' => 'text',
+				'chatId'      => $chat_id,
+				'message'     => $message,
+			),
+		);
+
+		if ('call_api' === $action_type) {
+			$action_node = array(
+				'id'   => 'call_api',
+				'type' => 'action_http',
+				'x'    => 430,
+				'y'    => 140,
+				'data' => array(
+					'label'  => __('Call API', 'whatsapi'),
+					'method' => strtoupper($http_method),
+					'url'    => $http_url,
+					'body'   => $http_body,
+				),
+			);
+		}
+
 		return array(
 			'settings' => array(
 				'context'   => array(
@@ -283,28 +390,46 @@ class WhatsApi_Flow_Builder {
 						'label' => str_replace('trigger_', '', $trigger_type),
 					),
 				),
-				array(
-					'id'   => 'send_message',
-					'type' => 'action_send',
-					'x'    => 430,
-					'y'    => 140,
-					'data' => array(
-						'label'       => __('Send message', 'whatsapi'),
-						'contentType' => 'text',
-						'chatId'      => $chat_id,
-						'message'     => $message,
-					),
-				),
+				$action_node,
 			),
 			'edges'    => array(
 				array(
 					'id'       => 'wp_trigger_to_send',
 					'from'     => 'wp_trigger',
-					'to'       => 'send_message',
+					'to'       => $action_node['id'],
 					'when'     => 'always',
 					'fieldMap' => array(),
 				),
 			),
 		);
 	}
+
+	/**
+	 * Build a sample event for flow testing.
+	 *
+	 * @param string $source Event source.
+	 * @param string $session_id WhatsApi session id.
+	 * @return array
+	 */
+	private function build_sample_payload($source, $session_id) {
+		$event = $source . '_sample';
+		return array(
+			'sessionId' => $session_id,
+			'source'    => $source,
+			'event'     => $event,
+			'summary'   => sprintf(__('Sample %s event from WordPress plugin', 'whatsapi'), $source),
+			'data'      => array(
+				'mode'      => 'sample',
+				'entityId'  => 'sample-1',
+				'email'     => get_option('admin_email'),
+				'timestamp' => gmdate('c'),
+			),
+			'site'      => array(
+				'name' => get_bloginfo('name'),
+				'url'  => home_url('/'),
+			),
+			'timestamp' => gmdate('c'),
+		);
+	}
+
 }

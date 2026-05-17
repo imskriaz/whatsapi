@@ -147,6 +147,15 @@ class WhatsApi_Contact_Form {
 		}
 
 		$response = $this->send_contact($contact);
+		WhatsApi_Delivery_Log::add(
+			'contact',
+			'wordpress',
+			sprintf('Contact form: %s', $contact['email']),
+			$response,
+			array(
+				'page' => $contact['page'],
+			)
+		);
 		do_action('whatsapi_contact_submitted', $contact, $response);
 
 		$this->redirect_with_status(!empty($response['success']) ? 'sent' : 'failed');

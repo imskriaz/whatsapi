@@ -59,6 +59,10 @@ class WhatsApi_Integrations {
 			add_action('friends_friendship_accepted', array($this, 'on_bp_friendship_accepted'), 10, 3);
 			add_action('messages_message_sent', array($this, 'on_bp_message_sent'), 10, 1);
 		}
+
+		foreach ($this->custom_action_hooks() as $hook) {
+			add_action($hook, array($this, 'on_custom_action_hook'), 10, 10);
+		}
 	}
 
 	/**
@@ -107,6 +111,15 @@ class WhatsApi_Integrations {
 			$response = $this->api_client->request('POST', $this->event_endpoint_for_source($endpoint, $source), $payload);
 		}
 
+		WhatsApi_Delivery_Log::add(
+			'event',
+			$source,
+			$payload['summary'],
+			$response,
+			array(
+				'event' => $payload['event'],
+			)
+		);
 		do_action('whatsapi_event_dispatched', $event, $payload, $response);
 		return $response;
 	}
@@ -122,10 +135,110 @@ class WhatsApi_Integrations {
 		if (0 === strpos($event, 'woocommerce_')) {
 			return 'woocommerce';
 		}
-		if (0 === strpos($event, 'buddypress_')) {
+		if (
+			0 === strpos($event, 'buddypress_')
+			|| 0 === strpos($event, 'bp_')
+			|| 0 === strpos($event, 'friends_')
+			|| 0 === strpos($event, 'messages_')
+			|| 0 === strpos($event, 'groups_')
+			|| 0 === strpos($event, 'xprofile_')
+		) {
 			return 'buddypress';
 		}
 		return 'wordpress';
+	}
+
+	/**
+	 * Configured custom action hooks.
+	 *
+	 * @return array
+	 */
+	private function custom_action_hooks() {
+		$raw = (string) $this->settings->get('custom_action_hooks', '');
+		$hooks = array();
+		foreach (preg_split('/\r?\n|,/', $raw) as $line) {
+			$hook = sanitize_key(trim($line));
+			if (!$hook || 0 === strpos($hook, '#')) {
+				continue;
+			}
+			$hooks[] = $hook;
+		}
+		return array_values(array_unique($hooks));
+	}
+
+	/**
+	 * Dispatch configured custom hook events.
+	 *
+	 * @return void
+	 */
+	public function on_custom_action_hook() {
+		$hook = current_filter();
+		$args = func_get_args();
+		$this->dispatch_event(
+			$hook,
+			sprintf(__('Custom WordPress action fired: %s', 'whatsapi'), $hook),
+			array(
+				'hook'      => $hook,
+				'arg_count' => count($args),
+				'args'      => $this->safe_action_args($args),
+			)
+		);
+	}
+
+	/**
+	 * Convert action arguments to compact, safe metadata.
+	 *
+	 * @param array $args Hook arguments.
+	 * @return array
+	 */
+	private function safe_action_args($args) {
+		$out = array();
+		foreach (array_slice((array) $args, 0, 10) as $index => $arg) {
+			$out[] = $this->safe_action_arg($arg, $index);
+		}
+		return $out;
+	}
+
+	/**
+	 * Convert one action argument to safe metadata.
+	 *
+	 * @param mixed $arg Hook argument.
+	 * @param int   $index Argument index.
+	 * @return mixed
+	 */
+	private function safe_action_arg($arg, $index) {
+		if (is_null($arg) || is_bool($arg) || is_int($arg) || is_float($arg)) {
+			return $arg;
+		}
+		if (is_string($arg)) {
+			return wp_trim_words(wp_strip_all_tags($arg), 40);
+		}
+		if (is_array($arg)) {
+			$summary = array();
+			foreach (array_slice($arg, 0, 12, true) as $key => $value) {
+				if (is_scalar($value) || null === $value) {
+					$summary[sanitize_key($key)] = is_string($value) ? wp_trim_words(wp_strip_all_tags($value), 20) : $value;
+				} else {
+					$summary[sanitize_key($key)] = is_object($value) ? get_class($value) : gettype($value);
+				}
+			}
+			return $summary;
+		}
+		if (is_object($arg)) {
+			$summary = array(
+				'class' => get_class($arg),
+			);
+			if (isset($arg->ID)) {
+				$summary['id'] = $arg->ID;
+			} elseif (method_exists($arg, 'get_id')) {
+				$summary['id'] = $arg->get_id();
+			}
+			return $summary;
+		}
+		return array(
+			'index' => $index,
+			'type'  => gettype($arg),
+		);
 	}
 
 	/**

@@ -683,6 +683,21 @@ function flowNodeFields(nodeType, nodeData = null) {
   return outputs[nodeType] || defaultOutputs;
 }
 
+function automationNodeCatalog() {
+  const nodes = [
+    { type: 'trigger_wordpress', label: 'WordPress', category: 'trigger', color: '#21759b' },
+    { type: 'trigger_buddypress', label: 'BuddyPress', category: 'trigger', color: '#d84800' },
+    { type: 'trigger_woocommerce', label: 'WooCommerce', category: 'trigger', color: '#96588a' },
+    { type: 'action_send', label: 'Send', category: 'action', color: '#22c55e', inputs: ['chatId', 'contentType', 'message'] },
+    { type: 'action_http', label: 'Call API', category: 'action', color: '#06b6d4', inputs: ['method', 'url', 'body'] },
+  ];
+  return nodes.map((node) => ({
+    ...node,
+    inputs: node.inputs || [],
+    outputs: flowNodeFields(node.type),
+  }));
+}
+
 function validateAutomationAiSettings(db, definition) {
   return [];
 }
@@ -1331,6 +1346,10 @@ automationRouter.get('/automation/flows', Auth.api, (req, res) => {
   } catch (error) {
     jsonError(res, 500, error.message);
   }
+});
+
+automationRouter.get('/automation/nodes', Auth.api, (req, res) => {
+  res.json({ success: true, data: automationNodeCatalog() });
 });
 
 automationRouter.post('/automation/flows', Auth.api, (req, res) => {

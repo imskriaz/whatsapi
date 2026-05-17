@@ -10,7 +10,6 @@
   - `node --check automation/page.js`
   - `node --check dashboard/app-sessions.js`
   - Playwright smoke check: Automation session label opens the switcher, and API-only top session button opens a right-aligned picker inside the viewport
-  - `npm test`
 
 ## 2026-05-17 - WordPress trigger picker follow-up
 
@@ -29,6 +28,8 @@
 - added `/api/automation/nodes` metadata and expanded the WordPress Flow Builder to save either Send Message or Call API action flows
 - added WordPress settings diagnostics for API authentication, default session visibility, and automation node availability
 - added a capped WordPress-side delivery history for contact submissions, event dispatches, and manual sample/sync pushes
+- added optional WP-Cron scheduled sync for WordPress, WooCommerce, and BuddyPress snapshots through the app automation event intake
+- added configurable custom WordPress action hook forwarding with compact argument summaries
 - validation:
   - `node --check api/whatsapp/runtime.js`
   - `node --check automation/app-automation.js`
@@ -14966,6 +14967,8 @@ Result:
 - added [dashboard/landing.html](/e:/Projects/whatsapi/dashboard/landing.html), [public/landing.css](/e:/Projects/whatsapi/public/landing.css), and [public/landing.js](/e:/Projects/whatsapi/public/landing.js) with a professional package-sales page covering promotions, feature matrix, automation workflow, WordPress integration, launch package pricing, FAQ, and purchase-request interaction
 - added landing-page SEO/social metadata, software JSON-LD, an included-in-license comparison table, and a generated purchase brief that buyers can copy after choosing a package
 - mapped the landing menu to real app surfaces with App, Package, Logic, Status, Buy, and Docs links, added an app/package/logic/status map section, and linked the app rail back to the landing page
+- added Product shortcuts to the app mobile menu for Landing page, Packages, Logic map, Status map, Status in app, and API docs
+- bumped the dashboard app-init asset URL so the new mobile Product menu is picked up without stale browser cache
 - changed the automation builder back link from `/` to `/app` now that `/` is the sales landing page
 - updated [public/manifest.json](/e:/Projects/whatsapi/public/manifest.json) and [README.md](/e:/Projects/whatsapi/README.md) so installed shortcuts and setup docs point dashboard users to `/app`
 - validation:

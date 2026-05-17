@@ -23,6 +23,8 @@ define('WHATSAPI_WP_DIR', plugin_dir_path(__FILE__));
 define('WHATSAPI_WP_URL', plugin_dir_url(__FILE__));
 
 require_once WHATSAPI_WP_DIR . 'includes/class-whatsapi-api-client.php';
+require_once WHATSAPI_WP_DIR . 'includes/class-whatsapi-delivery-log.php';
+require_once WHATSAPI_WP_DIR . 'includes/class-whatsapi-sync.php';
 require_once WHATSAPI_WP_DIR . 'includes/class-whatsapi-settings.php';
 require_once WHATSAPI_WP_DIR . 'includes/class-whatsapi-integrations.php';
 require_once WHATSAPI_WP_DIR . 'includes/class-whatsapi-contact-form.php';
@@ -71,12 +73,20 @@ final class WhatsApi_Plugin {
 	 */
 	private $flow_builder;
 
+	/**
+	 * Scheduled sync.
+	 *
+	 * @var WhatsApi_Sync
+	 */
+	private $sync;
+
 	private function __construct() {
 		$this->settings     = new WhatsApi_Settings();
 		$this->api_client   = new WhatsApi_API_Client($this->settings);
 		$this->integrations = new WhatsApi_Integrations($this->settings, $this->api_client);
 		$this->contact_form = new WhatsApi_Contact_Form($this->settings, $this->api_client);
 		$this->flow_builder = new WhatsApi_Flow_Builder($this->settings, $this->api_client);
+		$this->sync         = new WhatsApi_Sync($this->settings, $this->api_client);
 	}
 
 	/**
@@ -102,6 +112,7 @@ final class WhatsApi_Plugin {
 		$this->integrations->init();
 		$this->contact_form->init();
 		$this->flow_builder->init();
+		$this->sync->init();
 	}
 
 	/**
@@ -129,6 +140,16 @@ final class WhatsApi_Plugin {
 	 */
 	public static function activate() {
 		WhatsApi_Settings::ensure_defaults();
+		WhatsApi_Sync::schedule_from_options();
+	}
+
+	/**
+	 * Clear scheduled jobs on deactivation.
+	 *
+	 * @return void
+	 */
+	public static function deactivate() {
+		WhatsApi_Sync::clear_schedule();
 	}
 }
 
@@ -167,4 +188,5 @@ function whatsapi_send_message($to, $message, $args = array()) {
 }
 
 register_activation_hook(__FILE__, array('WhatsApi_Plugin', 'activate'));
+register_deactivation_hook(__FILE__, array('WhatsApi_Plugin', 'deactivate'));
 add_action('plugins_loaded', array(whatsapi(), 'init'));

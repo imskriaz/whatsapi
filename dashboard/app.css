@@ -565,6 +565,7 @@ body {
   font-size: 20px;
   cursor: pointer;
   position: relative;
+  text-decoration: none;
 }
 
 .app-rail-icon.active,

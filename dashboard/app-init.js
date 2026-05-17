@@ -977,6 +977,17 @@ const btnNewGroup = document.getElementById('btnNewGroup');
     menu.style.cssText = 'position:fixed;z-index:9999;background:var(--bg-2);border:1px solid var(--bg-3);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,0.42);min-width:200px;max-width:calc(100vw - 20px);overflow:hidden;overflow-y:auto;max-height:72vh;';
     const groups = [
       {
+        title: 'Product',
+        items: [
+          { icon: 'bi-window-sidebar', label: 'Landing page', fn: () => { window.location.href = '/'; } },
+          { icon: 'bi-box-seam', label: 'Packages', fn: () => { window.location.href = '/#package'; } },
+          { icon: 'bi-diagram-3', label: 'Logic map', fn: () => { window.location.href = '/#logic'; } },
+          { icon: 'bi-circle-half', label: 'Status map', fn: () => { window.location.href = '/#status'; } },
+          { icon: 'bi-circle', label: 'Status in app', fn: () => { window.location.href = '/app?screen=status'; } },
+          { icon: 'bi-book', label: 'API docs', fn: () => { window.location.href = '/api-docs'; } },
+        ],
+      },
+      {
         title: 'Create',
         items: [
           { icon: 'bi-pencil-square', label: 'New chat', fn: () => openNewChatPopup?.() },

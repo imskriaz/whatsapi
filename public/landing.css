@@ -91,7 +91,7 @@ textarea {
 }
 
 .nav-links {
-  gap: 28px;
+  gap: 20px;
   color: #2b393f;
   font-size: 14px;
   font-weight: 650;
@@ -550,6 +550,75 @@ textarea {
   padding: clamp(80px, 9vw, 122px) 0;
 }
 
+.app-map-section {
+  display: grid;
+  grid-template-columns: 0.74fr 1.26fr;
+  gap: clamp(30px, 6vw, 72px);
+  padding: clamp(76px, 8vw, 112px) 0 0;
+}
+
+.map-heading p:last-child {
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+.map-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.map-card {
+  min-height: 210px;
+  padding: 22px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.map-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(10, 163, 111, 0.46);
+  box-shadow: 0 18px 46px rgba(12, 32, 26, 0.09);
+}
+
+.map-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 24px;
+  place-items: center;
+  color: var(--green-dark);
+  background: #e2f5ec;
+  border-radius: var(--radius);
+}
+
+.map-icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.9;
+}
+
+.map-card strong {
+  display: block;
+  color: #142229;
+  font-size: 18px;
+  font-weight: 850;
+}
+
+.map-card p {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.58;
+}
+
 .section-label {
   margin: 0 0 14px;
   color: var(--green-dark);
@@ -693,6 +762,58 @@ h2 {
   font-size: 14px;
 }
 
+.logic-status-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.logic-status-grid article {
+  min-height: 245px;
+  padding: 24px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius);
+}
+
+.logic-status-grid h3 {
+  max-width: 520px;
+  margin: 0;
+  color: #fff;
+  font-size: clamp(24px, 3vw, 34px);
+  font-weight: 850;
+  line-height: 1.06;
+}
+
+.logic-status-grid p:not(.section-label) {
+  max-width: 560px;
+  margin: 14px 0 0;
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.logic-status-grid a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  margin-top: 24px;
+  padding: 0 14px;
+  color: #102019;
+  background: #76d8ad;
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 850;
+}
+
+.status-action-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .integration-section {
   padding: clamp(78px, 9vw, 118px) 0 0;
 }
@@ -719,7 +840,7 @@ h2 {
 }
 
 .pricing-section {
-  padding: clamp(82px, 9vw, 124px) 0;
+  padding: clamp(82px, 9vw, 104px) 0 clamp(58px, 7vw, 82px);
 }
 
 .pricing-heading {
@@ -834,6 +955,60 @@ h2 {
 
 .price-card .button {
   margin-top: auto;
+}
+
+.included-section {
+  display: grid;
+  grid-template-columns: 0.82fr 1.18fr;
+  gap: clamp(30px, 6vw, 72px);
+  padding: 0 0 clamp(82px, 9vw, 124px);
+}
+
+.included-table {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.included-row {
+  display: grid;
+  grid-template-columns: 0.75fr 1.35fr 0.9fr;
+  min-height: 76px;
+  border-top: 1px solid var(--line);
+}
+
+.included-row:first-child {
+  border-top: 0;
+}
+
+.included-row span {
+  display: flex;
+  align-items: center;
+  padding: 18px;
+  color: var(--muted);
+  border-left: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.included-row span:first-child {
+  color: #152229;
+  border-left: 0;
+  font-weight: 850;
+}
+
+.included-head {
+  min-height: 48px;
+  background: var(--panel);
+}
+
+.included-head span {
+  color: #152229;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .faq-section {
@@ -953,6 +1128,18 @@ details p {
   font-size: 13px;
 }
 
+.request-output {
+  display: grid;
+  gap: 12px;
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.request-output[hidden] {
+  display: none;
+}
+
 .site-footer {
   display: flex;
   align-items: center;
@@ -971,8 +1158,10 @@ details p {
 
 @media (max-width: 1040px) {
   .hero,
+  .app-map-section,
   .split-section,
   .faq-section,
+  .included-section,
   .contact-panel,
   .pricing-heading,
   .workflow-copy {
@@ -1003,9 +1192,21 @@ details p {
   }
 
   .workflow-rail,
+  .logic-status-grid,
   .pricing-grid,
+  .included-row,
   .integration-grid {
     grid-template-columns: repeat(2, 1fr);
+  }
+
+  .included-row span:nth-child(2) {
+    border-left: 1px solid var(--line);
+  }
+
+  .included-row span:nth-child(3) {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--line);
+    border-left: 0;
   }
 }
 
@@ -1039,7 +1240,7 @@ details p {
   }
 
   .header-actions {
-    top: 248px;
+    top: 358px;
     align-items: stretch;
     gap: 10px;
     padding: 12px;
@@ -1070,10 +1271,61 @@ details p {
 
   .hero-proof,
   .feature-list,
+  .map-grid,
   .workflow-rail,
+  .logic-status-grid,
   .pricing-grid,
+  .included-row,
   .integration-grid {
     grid-template-columns: 1fr;
+  }
+
+  .included-row span {
+    display: block;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+
+  .included-row span:first-child {
+    border-top: 0;
+  }
+
+  .included-table {
+    display: grid;
+    gap: 10px;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  .included-head {
+    display: none;
+  }
+
+  .included-row {
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: #fff;
+  }
+
+  .included-row span:nth-child(2)::before,
+  .included-row span:nth-child(3)::before {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--green-dark);
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .included-row span:nth-child(2)::before {
+    content: "What buyers get";
+  }
+
+  .included-row span:nth-child(3)::before {
+    content: "Use case";
   }
 
   .promo-band,

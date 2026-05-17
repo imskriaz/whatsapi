@@ -7,7 +7,7 @@
   const form = root.querySelector('[data-role="flow-form"]');
   const triggerPreview = root.querySelector('[data-role="trigger-node"]');
   const deleteBtn = root.querySelector('[data-action="delete-flow"]');
-  const state = { flows: [] };
+  const state = { flows: [], catalog: [] };
 
   function setStatus(message, isError) {
     statusEl.textContent = message || '';
@@ -41,8 +41,14 @@
 
   function flowActionData(flow) {
     const nodes = flow && flow.definition && Array.isArray(flow.definition.nodes) ? flow.definition.nodes : [];
-    const node = nodes.find((item) => item.type === 'action_send');
+    const node = nodes.find((item) => item.type === 'action_send' || item.type === 'action_http');
     return node && node.data ? node.data : {};
+  }
+
+  function flowActionType(flow) {
+    const nodes = flow && flow.definition && Array.isArray(flow.definition.nodes) ? flow.definition.nodes : [];
+    const node = nodes.find((item) => item.type === 'action_send' || item.type === 'action_http');
+    return node && node.type === 'action_http' ? 'call_api' : 'send_message';
   }
 
   function renderList() {
@@ -69,6 +75,16 @@
     triggerPreview.textContent = selected.charAt(0).toUpperCase() + selected.slice(1);
   }
 
+  function updateActionFields() {
+    const actionType = form.elements.actionType.value;
+    root.querySelectorAll('[data-action-field]').forEach((el) => {
+      el.style.display = el.getAttribute('data-action-field') === actionType ? '' : 'none';
+    });
+    const actionLabel = actionType === 'call_api' ? 'Call API' : 'Send Message';
+    const actionNode = root.querySelector('.whatsapi-flow-node-action');
+    if (actionNode) actionNode.textContent = actionLabel;
+  }
+
   function resetForm() {
     form.reset();
     form.elements.id.value = '';
@@ -77,9 +93,14 @@
     form.elements.triggerType.value = 'trigger_wordpress';
     form.elements.chatId.value = '';
     form.elements.message.value = 'New {{source}} event: {{summary}}';
+    form.elements.actionType.value = 'send_message';
+    form.elements.httpMethod.value = 'POST';
+    form.elements.httpUrl.value = '';
+    form.elements.httpBody.value = '{ "source": "{{source}}", "event": "{{event}}", "summary": "{{summary}}" }';
     form.elements.enabled.checked = true;
     deleteBtn.style.display = 'none';
     updateTriggerPreview();
+    updateActionFields();
   }
 
   function loadFlow(flow) {
@@ -90,9 +111,14 @@
     form.elements.triggerType.value = flowTriggerType(flow);
     form.elements.chatId.value = actionData.chatId || '';
     form.elements.message.value = actionData.message || 'New {{source}} event: {{summary}}';
+    form.elements.actionType.value = flowActionType(flow);
+    form.elements.httpMethod.value = actionData.method || 'POST';
+    form.elements.httpUrl.value = actionData.url || '';
+    form.elements.httpBody.value = actionData.body || '{ "source": "{{source}}", "event": "{{event}}", "summary": "{{summary}}" }';
     form.elements.enabled.checked = !!flow.enabled;
     deleteBtn.style.display = '';
     updateTriggerPreview();
+    updateActionFields();
   }
 
   function loadFlows() {
@@ -106,9 +132,18 @@
     }).catch((error) => setStatus(error.message, true));
   }
 
+  function loadCatalog() {
+    post('whatsapi_flow_catalog').then((response) => {
+      if (!response || !response.success) return;
+      const data = appData(response);
+      state.catalog = Array.isArray(data) ? data : [];
+    }).catch(() => {});
+  }
+
   root.querySelector('[data-action="new-flow"]').addEventListener('click', resetForm);
   root.querySelector('[data-action="refresh"]').addEventListener('click', loadFlows);
   form.elements.triggerType.addEventListener('change', updateTriggerPreview);
+  form.elements.actionType.addEventListener('change', updateActionFields);
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -122,6 +157,10 @@
       triggerType: form.elements.triggerType.value,
       chatId: form.elements.chatId.value,
       message: form.elements.message.value,
+      actionType: form.elements.actionType.value,
+      httpMethod: form.elements.httpMethod.value,
+      httpUrl: form.elements.httpUrl.value,
+      httpBody: form.elements.httpBody.value,
       enabled: form.elements.enabled.checked ? '1' : '',
     }).then((response) => {
       if (!response || !response.success) throw new Error(response && response.error && response.error.message ? response.error.message : 'Could not save flow.');
@@ -142,6 +181,19 @@
     }).catch((error) => setStatus(error.message, true));
   });
 
+  function pushEvent(mode) {
+    const source = form.elements.triggerType.value.replace('trigger_', '');
+    setStatus(mode === 'sync' ? 'Pushing sync payload to app...' : 'Pushing sample event to app...');
+    post('whatsapi_flow_push_event', { source, mode }).then((response) => {
+      if (!response || !response.success) throw new Error(response && response.error && response.error.message ? response.error.message : 'Could not push event.');
+      setStatus(mode === 'sync' ? 'Sync payload accepted by app.' : 'Sample event accepted by app.');
+    }).catch((error) => setStatus(error.message, true));
+  }
+
+  root.querySelector('[data-action="push-sample"]').addEventListener('click', () => pushEvent('sample'));
+  root.querySelector('[data-action="push-sync"]').addEventListener('click', () => pushEvent('sync'));
+
   resetForm();
+  loadCatalog();
   loadFlows();
 })();

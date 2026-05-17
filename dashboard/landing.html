@@ -8,10 +8,38 @@
       name="description"
       content="Buy WhatsApi, a self-hosted WhatsApp API and multi-agent inbox package with automation, dashboard, Socket.IO updates, WordPress integration, and API docs."
     />
+    <meta property="og:title" content="WhatsApi - Self-hosted WhatsApp API package" />
+    <meta
+      property="og:description"
+      content="Sell, support, and automate WhatsApp from your own server with a dashboard, REST API, automation builder, WordPress plugin, and realtime inbox."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="WhatsApi" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="WhatsApi - Self-hosted WhatsApp API package" />
+    <meta
+      name="twitter:description"
+      content="A self-hosted WhatsApp API and multi-agent inbox package for agencies, support teams, and operators."
+    />
     <link rel="stylesheet" href="/landing.css?v=20260517-sales" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="icon" type="image/svg+xml" href="/app/icon.svg" />
     <meta name="theme-color" content="#0aa36f" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "WhatsApi",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Self-hosted Node.js server",
+        "description": "Self-hosted WhatsApp API, multi-agent inbox, automation builder, WordPress integration, and realtime dashboard package.",
+        "offers": {
+          "@type": "Offer",
+          "availability": "https://schema.org/InStock",
+          "description": "Launch package pricing is available by request."
+        }
+      }
+    </script>
   </head>
   <body>
     <header class="site-header">
@@ -24,9 +52,11 @@
         <span>WhatsApi</span>
       </a>
       <nav class="nav-links" aria-label="Main navigation">
-        <a href="#features">Features</a>
-        <a href="#automation">Automation</a>
-        <a href="#pricing">Pricing</a>
+        <a href="/app">App</a>
+        <a href="#package">Package</a>
+        <a href="#logic">Logic</a>
+        <a href="#status">Status</a>
+        <a href="#pricing">Buy</a>
         <a href="/api-docs">Docs</a>
       </nav>
       <div class="header-actions">
@@ -155,6 +185,47 @@
         <a href="#pricing">See launch packages</a>
       </section>
 
+      <section class="app-map-section section-shell" id="package">
+        <div class="map-heading">
+          <p class="section-label">App map</p>
+          <h2>From landing page to live app surfaces</h2>
+          <p>
+            The package story maps directly to working WhatsApi screens: dashboard operations, automation logic,
+            WhatsApp status handling, and buyer package selection.
+          </p>
+        </div>
+        <div class="map-grid">
+          <a class="map-card" href="/app">
+            <span class="map-icon">
+              <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 10h16M9 10v9" /></svg>
+            </span>
+            <strong>App dashboard</strong>
+            <p>Open the actual operator app for sessions, chats, contacts, groups, logs, account controls, and tools.</p>
+          </a>
+          <a class="map-card" href="#pricing">
+            <span class="map-icon">
+              <svg viewBox="0 0 24 24"><path d="M6 4h12v16H6zM9 8h6M9 12h6M9 16h3" /></svg>
+            </span>
+            <strong>App package</strong>
+            <p>Jump to the launch packages and included-license table for what buyers receive.</p>
+          </a>
+          <a class="map-card" href="/automation">
+            <span class="map-icon">
+              <svg viewBox="0 0 24 24"><path d="M5 7h5v5H5zM14 4h5v5h-5zM14 15h5v5h-5zM10 10l4-3M10 10l4 8" /></svg>
+            </span>
+            <strong>Logic builder</strong>
+            <p>Explain how conditions, branches, AI steps, and webhooks turn messages into repeatable workflows.</p>
+          </a>
+          <a class="map-card" href="#status">
+            <span class="map-icon">
+              <svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-7.4 5M12 8v4l3 2M4 4v5h5" /></svg>
+            </span>
+            <strong>Status logic</strong>
+            <p>Show buyers that WhatsApp Status, story updates, delivery states, and session health are part of the offer.</p>
+          </a>
+        </div>
+      </section>
+
       <section class="section-shell split-section" id="features">
         <div>
           <p class="section-label">Feature package</p>
@@ -226,7 +297,7 @@
               <strong>Capture</strong>
               <p>Message, media, contact, group, status, newsletter, and webhook triggers.</p>
             </div>
-            <div class="workflow-step">
+            <div class="workflow-step" id="logic">
               <span>2</span>
               <strong>Decide</strong>
               <p>Conditions for direct chats, groups, regex, sender match, JSON payloads, and AI classification.</p>
@@ -241,6 +312,29 @@
               <strong>Measure</strong>
               <p>Review logs, attendance, scheduled work, webhook outcomes, and session state from the dashboard.</p>
             </div>
+          </div>
+          <div class="logic-status-grid">
+            <article>
+              <p class="section-label">Logic node</p>
+              <h3>Block-based routing for real conversations</h3>
+              <p>
+                WhatsApi includes a Logic condition node for reusable condition blocks: AND rules inside a block,
+                OR between blocks, and clean matched/blocks/rules outputs for downstream actions.
+              </p>
+              <a href="/automation">Open automation builder</a>
+            </article>
+            <article id="status">
+              <p class="section-label">Status handling</p>
+              <h3>Status, story, delivery, and session state</h3>
+              <p>
+                Status automation maps to real node definitions for Status, Status Update, Message Status,
+                Update My Status, and Send Text Status, plus dashboard session state for operators.
+              </p>
+              <div class="status-action-row">
+                <a href="/api-docs">Review status APIs</a>
+                <a href="/app?screen=status">Open status in app</a>
+              </div>
+            </article>
           </div>
         </div>
       </section>
@@ -326,6 +420,40 @@
         </div>
       </section>
 
+      <section class="included-section section-shell" aria-label="Included in WhatsApi packages">
+        <div>
+          <p class="section-label">Included in every license</p>
+          <h2>A complete package, not a loose script collection</h2>
+        </div>
+        <div class="included-table" role="table" aria-label="WhatsApi package inclusions">
+          <div class="included-row included-head" role="row">
+            <span role="columnheader">Capability</span>
+            <span role="columnheader">What buyers get</span>
+            <span role="columnheader">Use case</span>
+          </div>
+          <div class="included-row" role="row">
+            <span role="cell">Server package</span>
+            <span role="cell">Express API, SQLite persistence, auth, maintenance jobs, and Socket.IO realtime layer.</span>
+            <span role="cell">Own the deployment and data path.</span>
+          </div>
+          <div class="included-row" role="row">
+            <span role="cell">Operator dashboard</span>
+            <span role="cell">Sessions, chats, contacts, groups, logs, tools, account controls, and permissions.</span>
+            <span role="cell">Run sales and support from one browser UI.</span>
+          </div>
+          <div class="included-row" role="row">
+            <span role="cell">Automation builder</span>
+            <span role="cell">Triggers, conditions, AI actions, webhooks, message sends, labels, groups, and scheduling.</span>
+            <span role="cell">Launch reply flows, campaigns, alerts, and handoffs.</span>
+          </div>
+          <div class="included-row" role="row">
+            <span role="cell">Integration material</span>
+            <span role="cell">Swagger docs, OpenAPI JSON, WordPress plugin files, and API route structure.</span>
+            <span role="cell">Connect websites, CRMs, forms, and custom apps.</span>
+          </div>
+        </div>
+      </section>
+
       <section class="faq-section section-shell">
         <div>
           <p class="section-label">Questions buyers ask</p>
@@ -378,7 +506,14 @@
               <textarea name="message" rows="4" placeholder="Tell us about sessions, users, integrations, and automation goals."></textarea>
             </label>
             <button class="button button-primary" type="submit">Prepare purchase request</button>
-            <p class="form-note" data-form-note>Choose a package above to prepare your request.</p>
+            <p class="form-note" data-form-note aria-live="polite">Choose a package above to prepare your request.</p>
+            <div class="request-output" data-request-output hidden>
+              <label>
+                Purchase brief
+                <textarea data-request-brief rows="7" readonly></textarea>
+              </label>
+              <button class="button button-secondary" type="button" data-copy-request>Copy purchase brief</button>
+            </div>
           </form>
         </div>
       </section>
@@ -394,7 +529,9 @@
         <span>WhatsApi</span>
       </div>
       <div class="footer-links">
+        <a href="/">Landing</a>
         <a href="/app">Dashboard</a>
+        <a href="/automation">Automation</a>
         <a href="/api-docs">API docs</a>
         <a href="#pricing">Pricing</a>
       </div>
