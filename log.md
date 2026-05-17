@@ -1,5 +1,16 @@
 # WhatsApi Rewrite Log
 
+## 2026-05-17 - Phone-first session labels sweep
+
+- changed remaining dashboard settings, session detail, admin permission, magic-link, webhook-log, and live-event session labels to prefer the WhatsApp phone number and fall back to the raw session id only when no phone is known
+- cache-busted the changed dashboard scripts so the phone-first label sweep loads immediately after deploy
+- validation:
+  - `node --check dashboard/app-auth.js`
+  - `node --check dashboard/app-sessions.js`
+  - `node --check dashboard/app-overlays.js`
+  - `node --check dashboard/app-sidebar.js`
+  - `npm test`
+
 ## 2026-05-17 - Admin config route and AI preview
 
 - added read-only super-admin `GET /api/config` support for the existing Admin About/System panels
@@ -21,12 +32,14 @@
 - allowed existing AI Generate nodes to omit `prompt` when structured module fields such as task, schema, memory, transform, tools, or upstream text are provided
 - exposed AI module run details (`aiModule`, `aiTools`, `compactContext`, `memorySummary`, `transformedText`, `promptChars`) to flow outputs and saved run traces
 - added `Try AI / Preview` dry-run support for AI Module and promptless AI Generate, so flow tests can inspect the compacted AI request without an API key or provider call
+- added a deterministic `AI Memory` node that loads saved follow-up contexts, auto-compacts them for downstream module tools, and exposes memory fields without a provider call
 - validation:
   - `node --check api/whatsapp/runtime.js`
   - `node --check automation/routes.js`
   - `node --check automation/app-automation.js`
   - `node --check automation/nodes/registry.js`
   - `node --check automation/nodes/action_ai_module.js`
+  - `node --check automation/nodes/action_ai_memory.js`
   - `node --check test/automation.test.js`
   - `npm test`
 

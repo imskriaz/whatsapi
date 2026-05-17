@@ -242,13 +242,19 @@ function appendLiveEventToList(list, event, data, ts, filter) {
   timeEl.textContent = d.toTimeString().slice(0, 8);
 
   const sessionId = normalized.sessionId || '';
+  const session = sessionId
+    ? (state.sessions || []).find((item) => item?.sessionId === sessionId) || null
+    : null;
+  const sessionLabel = session
+    ? (typeof getSessionPhoneFirstLabel === 'function' ? getSessionPhoneFirstLabel(session) : (session.phoneNumber || session.phone || sessionId))
+    : sessionId;
   const evtEl = document.createElement('span');
   evtEl.className = 'live-event-name';
   evtEl.textContent = event || '(event)';
 
   const sessionEl = document.createElement('span');
   sessionEl.className = 'live-event-session';
-  sessionEl.textContent = sessionId ? sessionId.slice(0, 12) : '';
+  sessionEl.textContent = sessionLabel ? String(sessionLabel).slice(0, 16) : '';
 
   const detailEl = document.createElement('span');
   detailEl.className = 'live-event-detail';

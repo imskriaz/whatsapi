@@ -71,6 +71,23 @@ function setError(msg) {
   }
 }
 
+function _sessionPhoneFirstLabel(sessionOrId) {
+  if (sessionOrId && typeof sessionOrId === 'object') {
+    const objectId = String(sessionOrId.sessionId || sessionOrId.session_id || '').trim();
+    const known = objectId
+      ? (state.sessions || []).find((item) => item?.sessionId === objectId || item?.session_id === objectId) || null
+      : null;
+    return String(sessionOrId.phoneNumber || sessionOrId.phone || known?.phoneNumber || known?.phone || objectId).trim();
+  }
+  const sessionId = String(sessionOrId || '').trim();
+  const session = (state.sessions || []).find((item) => item?.sessionId === sessionId || item?.session_id === sessionId) || null;
+  if (typeof getSessionPhoneFirstLabel === 'function' && session) {
+    const label = String(getSessionPhoneFirstLabel(session) || '').trim();
+    if (label) return label;
+  }
+  return String(session?.phoneNumber || session?.phone || sessionId).trim();
+}
+
 
 function openSimpleFormOverlay(options) {
   const existing = document.getElementById('simpleFormOverlay');
@@ -836,9 +853,10 @@ async function loadWebhookLogsIntoBody(bodyEl, offset = 0) {
       const ts = l.ts ? new Date(l.ts).toLocaleTimeString() : '';
       const statusClass = !l.status || l.status >= 400 ? 'text-danger' : 'text-success';
       const shortUrl = l.url ? l.url.replace(/^https?:\/\//, '').slice(0, 40) : '';
+      const sessionLabel = _sessionPhoneFirstLabel(l.session_id);
       tr.innerHTML =
         `<td style="white-space:nowrap">${escapeHtml(ts)}</td>` +
-        `<td style="max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(l.session_id || '')}</td>` +
+        `<td style="max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(sessionLabel || l.session_id || '')}</td>` +
         `<td><span class="badge bg-secondary">${escapeHtml(l.event || '')}</span></td>` +
         `<td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escapeHtml(l.url || '')}">${escapeHtml(shortUrl)}</td>` +
         `<td class="${statusClass}">${escapeHtml(String(l.status || 'err'))}</td>` +
@@ -953,7 +971,7 @@ function openLogDetailPopup(log, type = 'api') {
     if (log.response) body.appendChild(jsonBlock('Response', log.response));
   } else {
     body.appendChild(metaRow('Time', ts));
-    body.appendChild(metaRow('Session', log.session_id));
+    body.appendChild(metaRow('Session', _sessionPhoneFirstLabel(log.session_id) || log.session_id));
     body.appendChild(metaRow('Event', log.event));
     body.appendChild(metaRow('URL', log.url));
     body.appendChild(metaRow('Status', log.status, statusColor));
@@ -4186,9 +4204,9 @@ function openToolsGroupOverlay(options = {}) {
           if (!state.activeSessionId && !uiDisabled) { showToast('Connect a session first'); return; }
           const sessionFields = uiDisabled ? [{
             name: 'sessionId',
-            label: 'Session ID',
+            label: 'Session',
             type: 'text',
-            placeholder: 'session_xxx',
+            placeholder: 'Session or phone',
             value: state.activeSessionId || state.sessions?.[0]?.sessionId || '',
           }] : [];
           openSimpleFormOverlay({
@@ -4203,7 +4221,7 @@ function openToolsGroupOverlay(options = {}) {
             onSubmit: async (values, ol) => {
               if (!values.message || !values.sendAt) { showToast('Message and send time required'); return; }
               const sessionId = values.sessionId || state.activeSessionId;
-              if (!sessionId) { showToast('Session ID is required'); return; }
+              if (!sessionId) { showToast('Session is required'); return; }
               let chatId = values.phone ? values.phone.replace(/[^0-9]/g, '') + '@s.whatsapp.net' : state.activeChatId;
               if (!chatId) { showToast('Enter a phone number or open a chat'); return; }
               const r = await apiFetch('/api/messages/schedule', { method: 'POST', body: JSON.stringify({ sessionId, chatId, message: values.message, sendAt: new Date(values.sendAt).getTime(), replyTo: state.replyToMessage ? state.replyToMessage.id : undefined }) });
@@ -5662,8 +5680,9 @@ async function _adminViewUserDetail(userId) {
       el.appendChild(addForm);
       if(!perms.length){el.insertAdjacentHTML('beforeend','<div style="color:var(--text-2);font-size:12px;">No session permissions set.</div>');return;}
       perms.forEach(p=>{
+        const sessionLabel = _sessionPhoneFirstLabel(p.session_id);
         const row=document.createElement('div'); row.style.cssText='display:flex;align-items:center;gap:8px;margin-bottom:5px;background:#131c21;border-radius:6px;padding:6px 10px;font-size:12px;';
-        row.innerHTML=`<span style="color:var(--text-1);flex:1;">${p.session_id}</span><span style="color:#00a884;background:#1a3a2a;padding:1px 7px;border-radius:4px;font-size:11px;">${p.role}</span>`;
+        row.innerHTML=`<span style="color:var(--text-1);flex:1;">${escapeHtml(sessionLabel || p.session_id || '')}</span><span style="color:#00a884;background:#1a3a2a;padding:1px 7px;border-radius:4px;font-size:11px;">${escapeHtml(p.role || '')}</span>`;
         const del=document.createElement('button'); del.type='button'; del.style.cssText='background:rgba(220,38,38,0.1);border:1px solid rgba(220,38,38,0.3);color:#ef4444;border-radius:4px;padding:2px 8px;font-size:11px;cursor:pointer;'; del.textContent='Remove';
         del.onclick=async()=>{ await apiFetch(`/api/session-permissions/${p.user_id}/${p.session_id}`,{method:'DELETE'}); loadPerms(el); };
         row.appendChild(del); el.appendChild(row);
@@ -5844,7 +5863,8 @@ async function _adminLoadPermissions(bodyEl) {
     perms.forEach(p => {
       const tr = document.createElement('tr'); tr.style.borderBottom = '1px solid #1a2530;';
       const label = p.name || p.email || p.phone || p.username || ('User #' + p.user_id);
-      tr.innerHTML = `<td style="padding:7px 8px;color:var(--text-1);">${escapeHtml(label)} <span style="color:var(--text-2);font-size:10px;">#${p.user_id}</span></td><td style="padding:7px 8px;color:var(--text-2);">${p.session_id}</td><td style="padding:7px 8px;color:#00a884;">${p.role}</td><td style="padding:7px 8px;"></td>`;
+      const sessionLabel = _sessionPhoneFirstLabel(p.session_id);
+      tr.innerHTML = `<td style="padding:7px 8px;color:var(--text-1);">${escapeHtml(label)} <span style="color:var(--text-2);font-size:10px;">#${p.user_id}</span></td><td style="padding:7px 8px;color:var(--text-2);">${escapeHtml(sessionLabel || p.session_id || '')}</td><td style="padding:7px 8px;color:#00a884;">${escapeHtml(p.role || '')}</td><td style="padding:7px 8px;"></td>`;
       const delBtn = document.createElement('button'); delBtn.type = 'button';
       delBtn.className = 'btn-danger-sm';
       delBtn.textContent = 'Remove';
@@ -5919,7 +5939,8 @@ async function _adminLoadMagicLinks(bodyEl) {
       const exp = l.expires_at ? new Date(l.expires_at).toLocaleString() : 'Never';
       const displayLabel = typeof magicLinkDisplayLabel === 'function' ? magicLinkDisplayLabel(l, 'â€”') : (l.label || 'â€”');
       const roleLabel = typeof magicLinkRoleLabel === 'function' ? magicLinkRoleLabel(l.role) : (l.role || 'viewer');
-      tr.innerHTML = `<td style="padding:7px 8px;color:var(--text-1);">${escapeHtml(displayLabel)}</td><td style="padding:7px 8px;color:var(--text-2);">${escapeHtml(roleLabel)}</td><td style="padding:7px 8px;color:var(--text-2);">${escapeHtml(l.session_id || 'â€”')}</td><td style="padding:7px 8px;color:var(--text-2);">${escapeHtml(exp)}</td><td style="padding:7px 8px;color:var(--text-2);">${escapeHtml(String(l.use_count ?? 0))}</td><td style="padding:7px 8px;display:flex;gap:5px;"></td>`;
+      const sessionLabel = _sessionPhoneFirstLabel(l.session_id) || 'â€”';
+      tr.innerHTML = `<td style="padding:7px 8px;color:var(--text-1);">${escapeHtml(displayLabel)}</td><td style="padding:7px 8px;color:var(--text-2);">${escapeHtml(roleLabel)}</td><td style="padding:7px 8px;color:var(--text-2);">${escapeHtml(sessionLabel)}</td><td style="padding:7px 8px;color:var(--text-2);">${escapeHtml(exp)}</td><td style="padding:7px 8px;color:var(--text-2);">${escapeHtml(String(l.use_count ?? 0))}</td><td style="padding:7px 8px;display:flex;gap:5px;"></td>`;
       const copyBtn = document.createElement('button'); copyBtn.type = 'button';
       copyBtn.className = 'btn-neutral-xs';
       copyBtn.textContent = 'QR / Copy';
@@ -6163,9 +6184,8 @@ async function _adminViewSessionDetail(sessionId) {
 
   function loadInfo(el) {
     const s1 = _adminDetailSection('Session Info');
-    s1.appendChild(_adminDetailRow('Session ID', s.sessionId, { copy: true }));
+    s1.appendChild(_adminDetailRow('Session', sessionPrimaryLabel || s.sessionId || 'â€”', { copy: true }));
     s1.appendChild(_adminDetailRow('Status', connectionLabel || 'â€”'));
-    s1.appendChild(_adminDetailRow('Phone', s.phoneNumber || 'â€”'));
     s1.appendChild(_adminDetailRow('Name', s.name || 'â€”'));
     s1.appendChild(_adminDetailRow('Connected', connected ? 'Yes' : 'No'));
     s1.appendChild(_adminDetailRow('Owner ID', s.userId != null ? String(s.userId) : 'â€”'));
@@ -6284,7 +6304,7 @@ async function _adminViewSessionDetail(sessionId) {
           method: 'POST',
           body: JSON.stringify({ sessionId, label, role: linkOptions.role || 'viewer', expiresInMinutes: (expiresHours > 0 ? expiresHours * 60 : null), oneTime: linkOptions.oneTime }),
         }).then(r => r.json()).catch(() => ({ success: false, message: 'Network error' }));
-        if (rd.success) { _showMagicLinkQrPopup(location.origin + '/app?token=' + rd.data.token, label || sessionId); loadLinks(el); }
+        if (rd.success) { _showMagicLinkQrPopup(location.origin + '/app?token=' + rd.data.token, label || sessionPrimaryLabel || sessionId); loadLinks(el); }
         else showToast(rd.message || 'Failed', 'error');
       };
       el.appendChild(createBtn);
@@ -6302,7 +6322,7 @@ async function _adminViewSessionDetail(sessionId) {
         const cpBtn = document.createElement('button'); cpBtn.type = 'button';
         cpBtn.className = 'btn-neutral-xs';
         cpBtn.textContent = 'Copy URL';
-        cpBtn.onclick = () => _showMagicLinkQrPopup(location.origin + '/app?token=' + l.token, displayLabel || sessionId);
+        cpBtn.onclick = () => _showMagicLinkQrPopup(location.origin + '/app?token=' + l.token, displayLabel || sessionPrimaryLabel || sessionId);
         const delBtn = document.createElement('button'); delBtn.type = 'button';
         delBtn.className = 'btn-danger-sm';
         delBtn.textContent = 'Revoke';

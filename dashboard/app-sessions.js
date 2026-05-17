@@ -73,8 +73,13 @@ function setQrOnboardingState(stage = 'loading_qr', { sessionId = '', detail = '
   const statusTitleEl = document.getElementById('qrStatusTitle');
   const statusDetailEl = document.getElementById('qrStatusDetail');
   const statusMetaEl = document.getElementById('qrStatusMeta');
-  const sessionLabel = sessionId
-    ? (state.sessions.find((item) => item?.sessionId === sessionId)?.metadata?.label || sessionId)
+  const qrSession = sessionId
+    ? (state.sessions.find((item) => item?.sessionId === sessionId) || { sessionId })
+    : null;
+  const sessionLabel = qrSession
+    ? (typeof getSessionPhoneFirstLabel === 'function'
+      ? (getSessionPhoneFirstLabel(qrSession) || sessionId)
+      : (qrSession.phoneNumber || qrSession.phone || sessionId))
     : '';
   const presets = {
     setup: {
@@ -325,7 +330,6 @@ async function createNewSession({ preferReuse = false } = {}) {
     setQrOnboardingState('setup', {
       sessionId,
       detail: 'Creating a brand-new startup session for your first phone link.',
-      meta: `Session: ${sessionId}`,
     });
     if (typeof window._setAppLoadingState === 'function') {
       window._setAppLoadingState({
@@ -476,7 +480,7 @@ function showQrScreen(sessionId) {
   setQrOnboardingState(sessionId ? 'loading_qr' : 'setup', {
     sessionId,
     detail: sessionId ? 'Preparing the QR code for this session.' : 'Preparing your first secure phone-link session.',
-    meta: sessionId ? `Session: ${sessionId}` : 'A new session will be created automatically.',
+    meta: sessionId ? '' : 'A new session will be created automatically.',
   });
   if (pairingSection) { pairingSection.classList.add('d-none'); pairingSection.innerHTML = ''; }
   if (pairingBtn) {
@@ -739,7 +743,7 @@ async function fetchAndDisplayQr(sessionId, { fromPoll = false } = {}) {
       setQrOnboardingState('qr_ready', {
         sessionId,
         detail: fromPoll || nextSequence > 1 ? 'Scan the latest QR code shown on this screen.' : 'Scan this QR code from Linked Devices in WhatsApp.',
-        meta: nextSequence > 1 ? `QR refreshed ${nextSequence} times for this session.` : `Session: ${sessionId}`,
+        meta: nextSequence > 1 ? `QR refreshed ${nextSequence} times for this session.` : '',
       });
     } catch {
       if (_qrScreenSessionId !== sessionId) return;
@@ -785,7 +789,6 @@ function showPairingCodeMode(sessionId) {
   setQrOnboardingState('pairing', {
     sessionId,
     detail: 'Enter your phone number to request a WhatsApp pairing code.',
-    meta: `Session: ${sessionId}`,
   });
   if (pairingBtn) pairingBtn.textContent = 'Scan QR code instead';
   // Toggle: clicking the btn again shows QR
@@ -1821,9 +1824,11 @@ function openEditSessionOverlay(session) {
 
     } else if (tab === 'info') {
       const connected = typeof isSessionConnectedState === 'function' ? isSessionConnectedState(session) : session.isConnected;
+      const sessionPrimary = typeof getSessionPhoneFirstLabel === 'function'
+        ? (getSessionPhoneFirstLabel(session) || session.sessionId)
+        : (session.phoneNumber || session.phone || session.sessionId);
       const rows = [
-        ['Session ID', session.sessionId],
-        ['Phone', session.phoneNumber || 'â€”'],
+        ['Session', sessionPrimary || 'â€”'],
         ['Status', typeof getSessionConnectionLabel === 'function' ? getSessionConnectionLabel(session) : (session.status || (connected ? 'Connected' : 'Disconnected'))],
         ['Connected', connected ? 'Yes' : 'No'],
         ['WhatsApp Presence', session.metadata?.showOnlineStatus === true ? 'Show online' : 'Stay offline'],
@@ -2004,7 +2009,8 @@ function openSessionPickerPopup(anchorId = 'sidebarUserCard') {
             const link = `${window.location.origin}?stoken=${encodeURIComponent(d.data.token)}`;
             qrBtn.textContent = 'Link';
             qrBtn.disabled = false;
-            _showMagicLinkQrPopup(link, label || s.sessionId);
+            const linkLabel = label || (typeof getSessionPhoneFirstLabel === 'function' ? getSessionPhoneFirstLabel(s) : '') || s.sessionId;
+            _showMagicLinkQrPopup(link, linkLabel);
           } catch (err) {
             qrBtn.textContent = 'Error';
             setTimeout(() => { qrBtn.textContent = 'Link'; qrBtn.disabled = false; }, 1500);

@@ -1592,9 +1592,13 @@ function openUserSettingsOverlay(options = {}) {
       }
 
       const sessionId = state.activeSessionId;
+      const activeSession = (state.sessions || []).find((session) => session?.sessionId === sessionId) || { sessionId };
+      const sessionDisplay = typeof getSessionPhoneFirstLabel === 'function'
+        ? (getSessionPhoneFirstLabel(activeSession) || sessionId)
+        : (activeSession.phoneNumber || activeSession.phone || sessionId);
       const sessionLabel = document.createElement('div');
       sessionLabel.style.cssText = 'font-size:12px;color:#00a884;margin-bottom:12px;font-weight:500;';
-      sessionLabel.innerHTML = '<i class="bi bi-phone me-1"></i>Session: ' + sessionId;
+      sessionLabel.innerHTML = '<i class="bi bi-phone me-1"></i>Session: ' + escapeHtml(sessionDisplay);
       body.appendChild(sessionLabel);
 
       // Add webhook form
