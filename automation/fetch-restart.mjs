@@ -9,8 +9,25 @@ const rootDir = path.resolve(__dirname, '..');
 const args = new Set(process.argv.slice(2));
 const port = Number(process.env.PORT || 3000);
 
-function npmCommand() {
-  return process.platform === 'win32' ? 'npm.cmd' : 'npm';
+function npmInstallCommand() {
+  if (process.env.npm_execpath && fs.existsSync(process.env.npm_execpath)) {
+    return {
+      command: process.execPath,
+      args: [process.env.npm_execpath, 'install'],
+    };
+  }
+
+  if (process.platform === 'win32') {
+    return {
+      command: 'cmd.exe',
+      args: ['/d', '/s', '/c', 'npm install'],
+    };
+  }
+
+  return {
+    command: 'npm',
+    args: ['install'],
+  };
 }
 
 function run(command, commandArgs, options = {}) {
@@ -64,7 +81,8 @@ async function updateFromOrigin() {
   await run('git', ['fetch', 'origin']);
   await run('git', ['reset', '--hard', 'origin/main']);
   await run('git', ['clean', '-fd', '-e', '.env', '-e', 'sessions', '-e', 'uploads']);
-  await run(npmCommand(), ['install']);
+  const npmInstall = npmInstallCommand();
+  await run(npmInstall.command, npmInstall.args);
 }
 
 async function listeningPidsOnPort() {
