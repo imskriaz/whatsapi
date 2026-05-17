@@ -1,0 +1,43 @@
+.whatsapi-contact-form {
+	max-width: 560px;
+}
+
+.whatsapi-contact-form p {
+	margin: 0 0 14px;
+}
+
+.whatsapi-contact-form label {
+	display: block;
+	font-weight: 600;
+	margin-bottom: 6px;
+}
+
+.whatsapi-contact-form input,
+.whatsapi-contact-form textarea {
+	box-sizing: border-box;
+	width: 100%;
+}
+
+.whatsapi-contact-form button {
+	cursor: pointer;
+}
+
+.whatsapi-contact-notice {
+	border-left: 4px solid #2271b1;
+	margin: 0 0 16px;
+	padding: 10px 12px;
+}
+
+.whatsapi-contact-notice-success {
+	border-left-color: #00a32a;
+}
+
+.whatsapi-contact-notice-error {
+	border-left-color: #d63638;
+}
+
+.whatsapi-hp {
+	left: -10000px;
+	position: absolute;
+	top: auto;
+}

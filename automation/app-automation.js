@@ -371,6 +371,9 @@ const FLOW_OBJECT_TRIGGER_DEFAULTS = {
   trigger_contact: 'trigger_new_contact',
   trigger_admin: 'trigger_lid_mapping',
   trigger_webhook: 'trigger_webhook',
+  trigger_wordpress: 'trigger_wordpress',
+  trigger_buddypress: 'trigger_buddypress',
+  trigger_woocommerce: 'trigger_woocommerce',
 };
 const FLOW_OBJECT_TRIGGER_TYPES = new Set(Object.keys(FLOW_OBJECT_TRIGGER_DEFAULTS));
 const FLOW_OBJECT_ACTION_TYPES = new Set([
@@ -476,11 +479,17 @@ const FLOW_EVENT_GROUPS = [
   { id: 'label', title: 'Label Events' },
   { id: 'admin', title: 'Admin Events' },
   { id: 'webhook', title: 'Webhook Events' },
+  { id: 'wordpress', title: 'WordPress Events' },
+  { id: 'buddypress', title: 'BuddyPress Events' },
+  { id: 'woocommerce', title: 'WooCommerce Events' },
 ];
 function flowEventGroupForType(type) {
   const value = String(type || '');
   if (FLOW_OBJECT_TRIGGER_TYPES.has(value)) return value.replace(/^trigger_/, '');
   if (value === 'trigger_webhook') return 'webhook';
+  if (value.includes('woocommerce')) return 'woocommerce';
+  if (value.includes('buddypress')) return 'buddypress';
+  if (value.includes('wordpress') || value.includes('wp_')) return 'wordpress';
   if (value.includes('newsletter')) return 'newsletter';
   if (value.includes('community')) return 'community';
   if (value.includes('group')) return 'group';

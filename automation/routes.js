@@ -1869,6 +1869,50 @@ automationRouter.post('/group-moderation', Auth.api, (req, res) => {
   }
 });
 
+automationRouter.post('/automation/events/:source', Auth.api, async (req, res) => {
+  const db = getDbOrFail(res);
+  if (!db) return;
+
+  const source = String(req.params.source || '').trim().toLowerCase();
+  if (!['wordpress', 'buddypress', 'woocommerce'].includes(source)) {
+    return jsonError(res, 400, 'source must be wordpress, buddypress, or woocommerce');
+  }
+
+  const sessionId = String(req.body?.sessionId || req.body?.session_id || '').trim();
+  if (!sessionId) return jsonError(res, 400, 'sessionId is required');
+  if (!hasSessionAccess(db, req.authUser, sessionId)) {
+    return jsonError(res, 403, 'Session access denied');
+  }
+
+  const session = manager.getSession(sessionId);
+  if (!session) return jsonError(res, 404, 'Session not found');
+  if (typeof session.dispatchAutomationEvent !== 'function') {
+    return jsonError(res, 409, 'Automation runtime is not available for this session');
+  }
+
+  const eventPayload = {
+    ...((req.body && typeof req.body === 'object') ? req.body : {}),
+    source,
+    sessionId,
+    receivedAt: Date.now(),
+  };
+
+  try {
+    await session.dispatchAutomationEvent(source, eventPayload);
+    res.json({
+      success: true,
+      message: 'Automation event accepted',
+      data: {
+        source,
+        sessionId,
+        triggerType: `trigger_${source}`,
+      },
+    });
+  } catch (error) {
+    jsonError(res, 500, error.message);
+  }
+});
+
 module.exports = automationRouter;
 module.exports._test = {
   automationFlowPayload,

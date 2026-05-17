@@ -412,6 +412,9 @@ const AUTOMATION_OBJECT_TRIGGER_DEFAULTS = {
   trigger_contact: 'trigger_new_contact',
   trigger_admin: 'trigger_lid_mapping',
   trigger_webhook: 'trigger_webhook',
+  trigger_wordpress: 'trigger_wordpress',
+  trigger_buddypress: 'trigger_buddypress',
+  trigger_woocommerce: 'trigger_woocommerce',
 };
 const AUTOMATION_OBJECT_TRIGGER_TYPES = new Set(Object.keys(AUTOMATION_OBJECT_TRIGGER_DEFAULTS));
 
@@ -420,6 +423,9 @@ function automationTriggerObjectTypeForEventType(eventType) {
   if (!value) return '';
   if (AUTOMATION_OBJECT_TRIGGER_TYPES.has(value)) return value;
   if (value === 'trigger_webhook') return 'trigger_webhook';
+  if (value.includes('woocommerce')) return 'trigger_woocommerce';
+  if (value.includes('buddypress')) return 'trigger_buddypress';
+  if (value.includes('wordpress') || value.includes('wp_')) return 'trigger_wordpress';
   if (value.includes('newsletter')) return 'trigger_newsletter';
   if (value.includes('community')) return 'trigger_community';
   if (value.includes('presence')) return 'trigger_presence';
@@ -11348,6 +11354,45 @@ class SessionRuntime {
         text: trimAutomationText(webhookPayload.text || webhookPayload.message || webhookPayload.body),
         phone: normalizeAutomationPhone(webhookPayload.sender || webhookPayload.phone),
       });
+      return entries;
+    }
+
+    if (['wordpress', 'buddypress', 'woocommerce'].includes(rawEventName)) {
+      const eventPayload = payload?.[rawEventName] || payload || {};
+      const data = eventPayload?.data && typeof eventPayload.data === 'object' ? eventPayload.data : {};
+      const eventName = trimAutomationText(eventPayload.event || eventPayload.eventName || data.event || '');
+      const source = trimAutomationText(eventPayload.source || rawEventName);
+      const summary = trimAutomationText(eventPayload.summary || eventPayload.text || data.summary || '');
+      const site = eventPayload.site && typeof eventPayload.site === 'object' ? eventPayload.site : {};
+      const rawOutputs = {
+        payload: eventPayload,
+        event: eventName || rawEventName,
+        eventName,
+        source,
+        site,
+        summary,
+        text: trimAutomationText(eventPayload.text || summary || data.message || data.content),
+        entityId: trimAutomationText(data.entityId || data.id || data.post_id || data.comment_id || data.order_id || data.activity_id || data.message_id || ''),
+        userId: trimAutomationText(data.user_id || data.userId || data.customer_id || data.customerId || ''),
+        postId: trimAutomationText(data.post_id || data.postId || ''),
+        commentId: trimAutomationText(data.comment_id || data.commentId || ''),
+        orderId: trimAutomationText(data.order_id || data.orderId || ''),
+        customerId: trimAutomationText(data.customer_id || data.customerId || ''),
+        activityId: trimAutomationText(data.activity_id || data.activityId || ''),
+        friendshipId: trimAutomationText(data.friendship_id || data.friendshipId || ''),
+        messageId: trimAutomationText(data.message_id || data.messageId || data.id || ''),
+        email: trimAutomationText(data.email || eventPayload.email || ''),
+        phone: normalizeAutomationPhone(data.phone || eventPayload.phone || ''),
+        total: data.total ?? '',
+        currency: trimAutomationText(data.currency || ''),
+        status: trimAutomationText(data.status || ''),
+        oldStatus: trimAutomationText(data.old_status || data.oldStatus || ''),
+        newStatus: trimAutomationText(data.new_status || data.newStatus || ''),
+      };
+      if (rawEventName === 'wordpress') rawOutputs.rawWordPress = eventPayload;
+      if (rawEventName === 'buddypress') rawOutputs.rawBuddyPress = eventPayload;
+      if (rawEventName === 'woocommerce') rawOutputs.rawWooCommerce = eventPayload;
+      add(`trigger_${rawEventName}`, rawOutputs);
       return entries;
     }
 

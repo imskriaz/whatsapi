@@ -1,5 +1,24 @@
 # WhatsApi Rewrite Log
 
+## 2026-05-17 - WordPress automation event bridge
+
+- added server-side automation event intake for WordPress, WooCommerce, and BuddyPress sources at `/api/automation/events/:source`
+- added normalized runtime trigger payloads for `trigger_wordpress`, `trigger_woocommerce`, and `trigger_buddypress`
+- added a WordPress plugin under `wp/whatsapi` with settings, API client helpers, a contact shortcode, and WordPress/WooCommerce/BuddyPress action dispatchers
+- made the plugin include the configured default `sessionId` in structured event payloads and support `/api/automation/events/{source}` endpoint routing
+- added a WordPress-side Flow Builder screen that saves simple WordPress/BuddyPress/WooCommerce trigger flows into the app via `/api/automation/flows`, so they appear in the main Automation screen
+- validation:
+  - `node --check api/whatsapp/runtime.js`
+  - `node --check automation/app-automation.js`
+  - `node --check automation/nodes/index.js`
+  - `node --check automation/nodes/trigger_wordpress.js`
+  - `node --check automation/nodes/trigger_buddypress.js`
+  - `node --check automation/nodes/trigger_woocommerce.js`
+  - `node --check automation/routes.js`
+  - `node --check wp/whatsapi/assets/flow-builder.js`
+  - `php -l` over every plugin PHP file
+  - `npm test`
+
 ## 2026-05-17 - AI module prompt budgeting
 
 - optimized AI Module prompts with minified tool payloads, context/memory character budgets, token estimates, and stricter provider-neutral JSON contracts for reliable LLM output
