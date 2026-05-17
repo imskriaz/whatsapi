@@ -62,6 +62,7 @@
 - added a deterministic `AI Transform` node that normalizes text and compacts context as providerless tool outputs for AI Module and downstream flow steps
 - let AI Module consume upstream `compactContext` / `compactData` automatically, so transform/context tool output does not need to be remapped by hand
 - added a deterministic `AI Schema` node that builds reusable JSON schema/output contracts for AI Module without provider settings or prompt instructions
+- added a deterministic `AI Context` node that builds compact runtime context packets with include/exclude controls for downstream AI Module tools
 - validation:
   - `node --check api/whatsapp/runtime.js`
   - `node --check automation/routes.js`
@@ -69,6 +70,7 @@
   - `node --check automation/nodes/registry.js`
   - `node --check automation/nodes/action_ai_module.js`
   - `node --check automation/nodes/action_ai_memory.js`
+  - `node --check automation/nodes/action_ai_context.js`
   - `node --check automation/nodes/action_ai_transform.js`
   - `node --check automation/nodes/action_ai_schema.js`
   - `node --check test/automation.test.js`

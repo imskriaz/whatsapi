@@ -1270,7 +1270,7 @@ const AUTOMATION_PENDING_TOPIC_STOPWORDS = new Set([
 const AUTOMATION_PENDING_EXPLICIT_NEW_TOPIC_RE = /\b(?:forget|ignore|cancel|clear|start\s+over|new\s+(?:request|topic|question)|different\s+(?:request|topic|question)|another\s+(?:thing|request|topic|question)|unrelated|not\s+that|instead)\b/i;
 const AUTOMATION_PENDING_STANDALONE_INTENT_RE = /\b(?:apply|book|buy|cancel|change|create|donor|event|explain|find|job|join|membership|price|register|search|service|tell|update|what|when|where|why|how)\b/i;
 const AUTOMATION_AI_GENERATE_ACTIONS = new Set(['action_ai_generate', 'action_ai', 'action_ai_module']);
-const AUTOMATION_PENDING_COMPLETION_SKIP_ACTIONS = new Set(['action_ai_generate', 'action_ai', 'action_ai_module', 'action_ai_memory', 'action_ai_transform', 'action_ai_schema', 'action_ai_classify', 'action_delay', 'action_presence', 'action_contact_lookup']);
+const AUTOMATION_PENDING_COMPLETION_SKIP_ACTIONS = new Set(['action_ai_generate', 'action_ai', 'action_ai_module', 'action_ai_memory', 'action_ai_context', 'action_ai_transform', 'action_ai_schema', 'action_ai_classify', 'action_delay', 'action_presence', 'action_contact_lookup']);
 
 function automationTopicTokens(...values) {
   const tokens = new Set();
@@ -1702,7 +1702,19 @@ const AUTOMATION_AI_SCHEMA_OUTPUT_FIELDS = [
   'responseFormat',
   'hasSchema',
 ];
-const AUTOMATION_AI_RESERVED_OUTPUT_FIELDS = new Set([...AUTOMATION_AI_MODULE_OUTPUT_FIELDS, ...AUTOMATION_AI_MEMORY_OUTPUT_FIELDS, ...AUTOMATION_AI_TRANSFORM_OUTPUT_FIELDS, ...AUTOMATION_AI_SCHEMA_OUTPUT_FIELDS]);
+const AUTOMATION_AI_CONTEXT_OUTPUT_FIELDS = [
+  'result',
+  'error',
+  'contextJson',
+  'contextText',
+  'contextKeys',
+  'compactContext',
+  'compactData',
+  'compactText',
+  'transformedText',
+  'hasContext',
+];
+const AUTOMATION_AI_RESERVED_OUTPUT_FIELDS = new Set([...AUTOMATION_AI_MODULE_OUTPUT_FIELDS, ...AUTOMATION_AI_MEMORY_OUTPUT_FIELDS, ...AUTOMATION_AI_TRANSFORM_OUTPUT_FIELDS, ...AUTOMATION_AI_SCHEMA_OUTPUT_FIELDS, ...AUTOMATION_AI_CONTEXT_OUTPUT_FIELDS]);
 const AUTOMATION_AI_AUTO_OUTPUT_RESERVED_FIELDS = new Set([
   ...AUTOMATION_AI_BASE_OUTPUT_FIELDS,
   'chatId',
@@ -2283,6 +2295,86 @@ function automationAiCompactOptions(context = {}, nodeData = {}) {
     maxKeys: context.maxKeys || nodeData.maxKeys,
     maxItems: context.maxItems || nodeData.maxItems,
     maxString: context.maxString || nodeData.maxString,
+  };
+}
+
+function automationAiFieldList(value = '') {
+  const parsed = automationParseMaybeJson(value, null);
+  const raw = Array.isArray(parsed) ? parsed : String(value || '').split(/\r?\n|,/);
+  return raw
+    .map((item) => trimAutomationText(item))
+    .filter(Boolean);
+}
+
+function automationAiPickContextFields(source = {}, fields = []) {
+  if (!source || typeof source !== 'object' || !fields.length) return {};
+  const out = {};
+  fields.forEach((field) => {
+    const key = trimAutomationText(field);
+    if (!key || !Object.prototype.hasOwnProperty.call(source, key)) return;
+    out[key] = source[key];
+  });
+  return out;
+}
+
+function automationAiOmitContextFields(source = {}, fields = []) {
+  if (!source || typeof source !== 'object') return source;
+  if (!fields.length) return source;
+  const omit = new Set(fields.map((field) => trimAutomationText(field)).filter(Boolean));
+  if (!omit.size) return source;
+  const out = {};
+  Object.entries(source).forEach(([key, value]) => {
+    if (!omit.has(key)) out[key] = value;
+  });
+  return out;
+}
+
+function buildAutomationAiContextOutput(context = {}, nodeData = {}) {
+  const sourceText = trimAutomationText(context.text || context.message || context.caption || context.value || '');
+  const transformed = trimAutomationText(context.transform || nodeData.transform)
+    ? automationAiApplyTextTransforms(sourceText, context.transform || nodeData.transform)
+    : { text: sourceText, applied: [] };
+  const explicitContext = automationParseMaybeJson(context.context || nodeData.context, null);
+  const includeFields = automationAiFieldList(context.includeFields || nodeData.includeFields || context.fields || nodeData.fields);
+  const excludeFields = automationAiFieldList(context.excludeFields || nodeData.excludeFields);
+  const defaultContext = {
+    text: transformed.text || sourceText,
+    chatId: context.chatId,
+    sender: context.sender,
+    senderDirectJid: context.senderDirectJid,
+    phone: context.phone,
+    isGroup: context.isGroup,
+    fromMe: context.fromMe,
+    mediaType: context.mediaType,
+    type: context.type,
+    caption: context.caption,
+    flowId: context.flowId,
+    contextKey: context.contextKey,
+    pendingData: context.pendingData,
+    pendingType: context.pendingType,
+    pendingRoute: context.pendingRoute,
+    pendingMissing: context.pendingMissing,
+    pendingText: context.pendingText,
+    memorySummary: context.memorySummary,
+    schemaJson: context.schemaJson,
+    flowVariables: context.flowVariables,
+  };
+  const baseContext = explicitContext && typeof explicitContext === 'object'
+    ? explicitContext
+    : (includeFields.length ? automationAiPickContextFields(context, includeFields) : defaultContext);
+  const filteredContext = automationAiOmitContextFields(baseContext, excludeFields);
+  const compactData = automationAiCompactValue(filteredContext, automationAiCompactOptions(context, nodeData));
+  const compactText = automationAiStringify(compactData);
+  return {
+    result: compactText && compactText !== '{}' ? 'context ready' : 'no context',
+    contextJson: compactData,
+    contextText: compactText,
+    contextKeys: compactData && typeof compactData === 'object' && !Array.isArray(compactData) ? Object.keys(compactData) : [],
+    compactContext: compactData,
+    compactData,
+    compactText,
+    transformedText: transformed.text,
+    hasContext: Boolean(compactText && compactText !== '{}'),
   };
 }
 
@@ -12597,6 +12689,16 @@ class SessionRuntime {
         { stage: 'produce_output', status: 'ok', detail: `produced ${Object.keys(memoryOutput).length} own field(s)` },
       ];
       return done(memoryOutput, true, memoryOutput.result, stages);
+    }
+
+    if (type === 'action_ai_context') {
+      const contextOutput = buildAutomationAiContextOutput(context, nodeData);
+      const stages = [
+        { stage: 'resolve_input', status: 'ok', detail: `${Object.keys(this.buildAutomationResolvedInputRows(node, context)).length} configured field(s)` },
+        { stage: 'compact_context', status: contextOutput.hasContext ? 'ok' : 'skipped', detail: contextOutput.hasContext ? `${contextOutput.contextKeys.length} context key(s); ${contextOutput.compactText.length} compact char(s)` : 'no context fields available' },
+        { stage: 'produce_output', status: 'ok', detail: `produced ${Object.keys(contextOutput).length} own field(s)` },
+      ];
+      return done(contextOutput, true, contextOutput.result, stages);
     }
 
     if (type === 'action_ai_transform') {

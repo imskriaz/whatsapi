@@ -380,6 +380,7 @@ const FLOW_OBJECT_ACTION_TYPES = new Set([
   'action_contact_lookup',
   'action_clear_pending_context',
   'action_ai_memory',
+  'action_ai_context',
   'action_ai_transform',
   'action_ai_schema',
   'action_ai_generate',
@@ -3998,6 +3999,8 @@ function mountAutomationFlowBuilder(root) {
         maxString: { label: 'Max String', placeholder: '700', type: 'number' },
         outputFields: { label: 'Output Fields', placeholder: 'type\npriority\ncontactPhone=responseFirst.contact.phone', multiline: true, help: 'Optional visible output names for AI JSON. Use fieldName or fieldName=responseJson.path.' },
       context: { label: 'Context', placeholder: 'Runtime data, JSON, or instructions', multiline: true },
+      includeFields: { label: 'Include Fields', placeholder: 'text, chatId, sender, pendingData', multiline: true },
+      excludeFields: { label: 'Exclude Fields', placeholder: 'apiKey, rawMessage', multiline: true },
       clearMode: { label: 'Clear Mode', placeholder: 'current', options: ['current', 'all'], defaultValue: 'current', help: 'Use all to clear every saved follow-up context for this chat and sender.' },
       contextKey: { label: 'Context Key', placeholder: 'default or *', help: 'Optional. Leave blank to use this flow\'s follow-up context key. Use * to clear all contexts.' },
       text: { label: 'Text', placeholder: 'Message text or keyword', multiline: true },
@@ -5009,6 +5012,10 @@ function mountAutomationFlowBuilder(root) {
       inputs: ['memoryMode', 'contextKey', 'includeAllMemory', 'text', 'transform'],
       outputs: ['result', 'error', 'memory', 'memorySummary', 'memoryContext', 'memoryContexts', 'memoryData', 'memoryType', 'memoryRoute', 'memoryMissing', 'memoryText', 'memoryContextKey', 'memoryCount', 'hasMemory', 'compactContext', 'transformedText'],
     };
+    if (nodeType === 'action_ai_context') return {
+      inputs: ['context', 'includeFields', 'excludeFields', 'text', 'transform', 'maxDepth', 'maxKeys', 'maxItems', 'maxString'],
+      outputs: ['result', 'error', 'contextJson', 'contextText', 'contextKeys', 'compactContext', 'compactData', 'compactText', 'transformedText', 'hasContext'],
+    };
     if (nodeType === 'action_ai_transform') return {
       inputs: ['text', 'transform', 'context', 'maxDepth', 'maxKeys', 'maxItems', 'maxString'],
       outputs: ['result', 'error', 'text', 'transformedText', 'originalText', 'transformRules', 'compactContext', 'compactData', 'compactText', 'hasText'],
@@ -5075,6 +5082,7 @@ function mountAutomationFlowBuilder(root) {
     if (nodeType === 'action_ai_generate' || nodeType === 'action_ai') return ['apiKey', ...(automationAiProvider(nodeData) === 'cloudflare' ? ['accountId'] : []), 'prompt'];
     if (nodeType === 'action_ai_module') return ['apiKey', ...(automationAiProvider(nodeData) === 'cloudflare' ? ['accountId'] : []), 'task'];
     if (nodeType === 'action_ai_memory') return [];
+    if (nodeType === 'action_ai_context') return [];
     if (nodeType === 'action_ai_transform') return [];
     if (nodeType === 'action_ai_schema') return [];
     if (nodeType === 'action_chat') return fieldsForChatAction(modeValue(nodeData, 'chatAction')).filter((field) => !['reaction', 'targetChatId', 'muteUntil', 'duration', 'label'].includes(field));
@@ -5104,6 +5112,7 @@ function mountAutomationFlowBuilder(root) {
       action_contact_lookup: ['sender'],
       action_clear_pending_context: [],
       action_ai_memory: [],
+      action_ai_context: [],
       action_ai_transform: [],
       action_ai_schema: [],
       action_db: ['operation', 'table', 'values', 'valuesJson', 'whereJson', 'conflictFields', 'limit', 'dbActions'],
@@ -5834,6 +5843,8 @@ function mountAutomationFlowBuilder(root) {
       chatId: { label: 'Target Chat', placeholder: state.activeChatId || 'Pick a chat, or comma-separated JIDs/phones', help: 'Send nodes accept multiple targets separated by commas. Use quotes around values containing commas.' },
       text: { label: 'Text', placeholder: 'Message text or keyword' },
       context: { label: 'Context', placeholder: 'Runtime data, conversation context, JSON, or instructions for the model', multiline: true },
+      includeFields: { label: 'Include Fields', placeholder: 'text, chatId, sender, pendingData', multiline: true },
+      excludeFields: { label: 'Exclude Fields', placeholder: 'apiKey, rawMessage', multiline: true },
       clearMode: { label: 'Clear Mode', placeholder: 'current', options: ['current', 'all'], defaultValue: 'current', help: 'Use all to clear every saved follow-up context for this chat and sender.' },
       contextKey: { label: 'Context Key', placeholder: 'default or *', help: 'Optional. Leave blank to use this flow\'s follow-up context key. Use * to clear all contexts.' },
       message: { label: 'Message', placeholder: 'Message to send', multiline: true },

@@ -1232,6 +1232,60 @@ function createUiPurgeFixtureDb() {
     assert.ok(fields.includes('hasMemory'));
   });
 
+  await runTest('automation AI context node compacts runtime context for module tools', async () => {
+    await withRuntime(async (runtime) => {
+      const result = await runtime.executeAutomationNode({
+        id: 'context',
+        type: 'action_ai_context',
+        data: {
+          label: 'AI Context',
+          includeFields: 'text,chatId,sender,pendingData,rawMessage',
+          excludeFields: 'sender',
+          text: '  Need   support  ',
+          transform: 'trim, normalize_whitespace',
+        },
+      }, {
+        text: 'Need support',
+        chatId: '8801000000201@s.whatsapp.net',
+        sender: '8801000000201@s.whatsapp.net',
+        pendingData: { ticket: 'login' },
+        rawMessage: { message: 'raw should stay out of compact context' },
+      }, {});
+
+      assert.strictEqual(result.pass, true);
+      assert.strictEqual(result.producedOutputs.hasContext, true);
+      assert.strictEqual(result.producedOutputs.transformedText, 'Need support');
+      assert.strictEqual(result.producedOutputs.contextJson.chatId, '8801000000201@s.whatsapp.net');
+      assert.deepStrictEqual(result.producedOutputs.contextJson.pendingData, { ticket: 'login' });
+      assert.strictEqual(Object.prototype.hasOwnProperty.call(result.producedOutputs.contextJson, 'sender'), false);
+      assert.ok(!result.producedOutputs.compactText.includes('raw should stay out'));
+
+      const request = runtime.buildAutomationAiModuleRequest({
+        text: result.producedOutputs.transformedText,
+        compactData: result.producedOutputs.compactData,
+        task: 'Use compact context to route the request.',
+        schema: 'route:string\ntype:string',
+        aiTools: 'context,schema',
+      });
+      assert.ok(request.prompt.includes('login'));
+      assert.ok(!request.prompt.includes('raw should stay out'));
+    });
+  });
+
+  await runTest('automation AI context node validates without provider settings', async () => {
+    const definition = automationRoutes._test.normalizeFlowDefinition({
+      nodes: [
+        { id: 'incoming', type: 'trigger_incoming_message', data: { label: 'Incoming' } },
+        { id: 'context', type: 'action_ai_context', data: { label: 'AI Context', includeFields: 'text,chatId' } },
+      ],
+      edges: [{ from: 'incoming', to: 'context' }],
+    });
+    assert.deepStrictEqual(automationRoutes._test.validateAutomationDefinition(definition), []);
+    const fields = automationRoutes._test.flowNodeFields('action_ai_context', definition.nodes[1].data);
+    assert.ok(fields.includes('contextJson'));
+    assert.ok(fields.includes('compactData'));
+  });
+
   await runTest('automation AI transform node normalizes text and compacts context without provider', async () => {
     await withRuntime(async (runtime) => {
       const result = await runtime.executeAutomationNode({

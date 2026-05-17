@@ -125,6 +125,7 @@ function normalizeAutomationResponsePath(value) {
 const AUTOMATION_AI_BASE_OUTPUTS = ['aiText', 'responseText', 'responseJson', 'responseData', 'responseFirst', 'aiType', 'result', 'error', 'aiDryRun', 'aiPreview', 'aiPrompt'];
 const AUTOMATION_AI_MODULE_OUTPUTS = [...AUTOMATION_AI_BASE_OUTPUTS, 'aiModule', 'aiTools', 'compactContext', 'memorySummary', 'transformedText', 'promptChars'];
 const AUTOMATION_AI_MEMORY_OUTPUTS = ['result', 'error', 'memory', 'memorySummary', 'memoryContext', 'memoryContexts', 'memoryData', 'memoryType', 'memoryRoute', 'memoryMissing', 'memoryText', 'memoryContextKey', 'memoryCount', 'hasMemory', 'compactContext', 'transformedText'];
+const AUTOMATION_AI_CONTEXT_OUTPUTS = ['result', 'error', 'contextJson', 'contextText', 'contextKeys', 'compactContext', 'compactData', 'compactText', 'transformedText', 'hasContext'];
 const AUTOMATION_AI_TRANSFORM_OUTPUTS = ['result', 'error', 'text', 'transformedText', 'originalText', 'transformRules', 'compactContext', 'compactData', 'compactText', 'hasText'];
 const AUTOMATION_AI_SCHEMA_OUTPUTS = ['result', 'error', 'schema', 'schemaJson', 'schemaText', 'outputFields', 'requiredFields', 'responseFormat', 'hasSchema'];
 const AUTOMATION_SEND_OUTPUTS = ['result', 'error', 'sentMessageId', 'sentMessageIds', 'sentCount', 'chatIds'];
@@ -636,6 +637,7 @@ function flowNodeFields(nodeType, nodeData = null) {
     action_contact_lookup: ['contactKnown', 'contactJid', 'contactPhone', 'contactName', 'contact'],
     action_clear_pending_context: ['result', 'error', 'cleared', 'clearedCount', 'flowId', 'clearMode', 'contextKey', 'chatId', 'senderKey'],
     action_ai_memory: AUTOMATION_AI_MEMORY_OUTPUTS,
+    action_ai_context: AUTOMATION_AI_CONTEXT_OUTPUTS,
     action_ai_transform: AUTOMATION_AI_TRANSFORM_OUTPUTS,
     action_ai_schema: AUTOMATION_AI_SCHEMA_OUTPUTS,
     action_ai_generate: AUTOMATION_AI_BASE_OUTPUTS,
