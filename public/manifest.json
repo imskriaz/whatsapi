@@ -1,12 +1,12 @@
 {
   "name": "WhatsApi",
   "short_name": "WhatsApi",
-  "start_url": "/",
+  "start_url": "/app",
   "scope": "/",
   "display": "standalone",
   "background_color": "#08131f",
   "theme_color": "#00a884",
-  "description": "WhatsApi dashboard",
+  "description": "WhatsApi dashboard and self-hosted WhatsApp API",
   "icons": [
     {
       "src": "/app/icon-192.png",

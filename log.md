@@ -14940,6 +14940,19 @@ Result:
   - live response headers included the expected no-store cache policy after server restart
   - `npm test`
 
+## 2026-05-17 - Root sales landing page
+
+- changed [api/ui/app-shell.js](/e:/Projects/whatsapi/api/ui/app-shell.js) so `/` renders a public WhatsApi sales landing page, while tokenized root links still open the app shell and `/app` remains the dashboard route
+- added [dashboard/landing.html](/e:/Projects/whatsapi/dashboard/landing.html), [public/landing.css](/e:/Projects/whatsapi/public/landing.css), and [public/landing.js](/e:/Projects/whatsapi/public/landing.js) with a professional package-sales page covering promotions, feature matrix, automation workflow, WordPress integration, launch package pricing, FAQ, and purchase-request interaction
+- updated [public/manifest.json](/e:/Projects/whatsapi/public/manifest.json) and [README.md](/e:/Projects/whatsapi/README.md) so installed shortcuts and setup docs point dashboard users to `/app`
+- validation:
+  - `node --check api/ui/app-shell.js`
+  - `node --check public/landing.js`
+  - `npm run server:restart`
+  - Playwright live render checks for `http://localhost:3000/`, `/app`, and `/?invite=test-token`
+  - Playwright desktop and mobile screenshots for the landing page, including pricing CTA, package selection, purchase-request form, and mobile menu interactions
+  - `npm test`
+
 ## 2026-05-11 - Stale connecting session recovery
 
 - reproduced the hosted symptom on `https://wa.atebd.com/`: login worked, but sessions `session_motoyxr5_dg3skd` and `session_motpbg4h_158lls` stayed at `connecting` with no QR even after forced `/api/sessions/:id/connect?force=true`

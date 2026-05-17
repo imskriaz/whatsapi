@@ -31,8 +31,8 @@ npm start
 
 Open:
 
-- Dashboard: `http://localhost:3000/`
-- Dashboard alias: `http://localhost:3000/app`
+- Landing page: `http://localhost:3000/`
+- Dashboard: `http://localhost:3000/app`
 - Swagger UI: `http://localhost:3000/api-docs`
 - OpenAPI JSON: `http://localhost:3000/api-docs.json`
 

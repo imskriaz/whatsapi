@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WhatsApi - Self-hosted WhatsApp API package</title>
+    <meta
+      name="description"
+      content="Buy WhatsApi, a self-hosted WhatsApp API and multi-agent inbox package with automation, dashboard, Socket.IO updates, WordPress integration, and API docs."
+    />
+    <link rel="stylesheet" href="/landing.css?v=20260517-sales" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" type="image/svg+xml" href="/app/icon.svg" />
+    <meta name="theme-color" content="#0aa36f" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="WhatsApi home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" role="img">
+            <path d="M12 3.1a8.7 8.7 0 0 0-7.4 13.3L3.4 21l4.8-1.1A8.7 8.7 0 1 0 12 3.1Zm-4 8.5c0-2.5 1.9-4.6 4.3-4.6 2.2 0 4 1.7 4 3.9 0 2.7-2.4 4.8-5.1 4.8H8v-4.1Z" />
+          </svg>
+        </span>
+        <span>WhatsApi</span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#features">Features</a>
+        <a href="#automation">Automation</a>
+        <a href="#pricing">Pricing</a>
+        <a href="/api-docs">Docs</a>
+      </nav>
+      <div class="header-actions">
+        <a class="text-link" href="/app">Sign in</a>
+        <a class="button button-small button-primary" href="#pricing">Buy WhatsApi</a>
+      </div>
+      <button class="menu-button" type="button" aria-label="Open menu" aria-expanded="false" data-menu-toggle>
+        <span></span>
+        <span></span>
+      </button>
+    </header>
+
+    <main>
+      <section class="hero section-shell">
+        <div class="hero-copy">
+          <h1>Sell, support, and automate WhatsApp from your own server</h1>
+          <p>
+            WhatsApi gives agencies and operators a production-ready WhatsApp API package with multi-session device
+            control, a real-time team inbox, automation flows, webhooks, API docs, and a WordPress integration.
+          </p>
+          <div class="hero-actions">
+            <a class="button button-primary" href="#pricing">Buy WhatsApi</a>
+            <a class="button button-secondary" href="/api-docs">View API docs</a>
+          </div>
+          <dl class="hero-proof" aria-label="Product highlights">
+            <div>
+              <dt>Baileys based</dt>
+              <dd>Protocol behavior follows the installed WhatsApp engine.</dd>
+            </div>
+            <div>
+              <dt>Self-hosted</dt>
+              <dd>Keep sessions, keys, logs, and contacts under your control.</dd>
+            </div>
+            <div>
+              <dt>Operator ready</dt>
+              <dd>Dashboard, auth, permissions, realtime updates, and docs included.</dd>
+            </div>
+          </dl>
+        </div>
+        <div class="hero-visual" aria-label="WhatsApi product preview">
+          <div class="device-frame">
+            <div class="device-toolbar">
+              <span></span>
+              <span></span>
+              <span></span>
+              <strong>WhatsApi Control Room</strong>
+            </div>
+            <div class="product-grid">
+              <aside class="mock-sidebar">
+                <div class="mock-logo">W</div>
+                <div class="mock-session active">
+                  <span></span>
+                  Sales Line
+                </div>
+                <div class="mock-session">
+                  <span></span>
+                  Support Desk
+                </div>
+                <div class="mock-session">
+                  <span></span>
+                  Agency Client
+                </div>
+              </aside>
+              <section class="mock-inbox">
+                <div class="mock-toolbar">
+                  <div>
+                    <strong>Unified inbox</strong>
+                    <small>12 active chats</small>
+                  </div>
+                  <button type="button">New chat</button>
+                </div>
+                <div class="chat-row selected">
+                  <span class="avatar"></span>
+                  <div>
+                    <strong>Order follow-up</strong>
+                    <small>Webhook reply scheduled</small>
+                  </div>
+                  <em>2m</em>
+                </div>
+                <div class="chat-row">
+                  <span class="avatar blue"></span>
+                  <div>
+                    <strong>Quote request</strong>
+                    <small>AI draft waiting approval</small>
+                  </div>
+                  <em>8m</em>
+                </div>
+                <div class="chat-thread">
+                  <div class="bubble in">Can you send the catalog?</div>
+                  <div class="bubble out">Sure. I attached it and tagged the sales team.</div>
+                  <div class="bubble in">Great, also need delivery ETA.</div>
+                </div>
+              </section>
+              <aside class="mock-panels">
+                <div class="status-card">
+                  <span class="pulse"></span>
+                  <div>
+                    <strong>3 sessions online</strong>
+                    <small>QR and pairing-code login</small>
+                  </div>
+                </div>
+                <div class="flow-card">
+                  <div class="flow-node">Incoming message</div>
+                  <div class="flow-line"></div>
+                  <div class="flow-node green">AI classify</div>
+                  <div class="flow-line"></div>
+                  <div class="flow-node">Send reply + webhook</div>
+                </div>
+                <pre><code>POST /api/chats/messages
+{
+  "sessionId": "sales",
+  "to": "customer",
+  "text": "Confirmed"
+}</code></pre>
+              </aside>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="promo-band" aria-label="Promotions">
+        <div>
+          <strong>Launch offer: lifetime self-hosted license</strong>
+          <span>Includes dashboard, REST API, automation builder, WordPress plugin, setup checklist, and update access.</span>
+        </div>
+        <a href="#pricing">See launch packages</a>
+      </section>
+
+      <section class="section-shell split-section" id="features">
+        <div>
+          <p class="section-label">Feature package</p>
+          <h2>Everything needed to run WhatsApp as an owned business system</h2>
+          <p class="section-lede">
+            WhatsApi is not just a send endpoint. It ships the operational surfaces customers expect when WhatsApp
+            becomes part of sales, support, alerts, and service delivery.
+          </p>
+        </div>
+        <div class="feature-list">
+          <article>
+            <span class="feature-icon">
+              <svg viewBox="0 0 24 24"><path d="M5 7.5h14M5 12h14M5 16.5h8" /></svg>
+            </span>
+            <h3>Multi-session API</h3>
+            <p>Connect and manage multiple WhatsApp sessions with QR or pairing-code flows and scoped API access.</p>
+          </article>
+          <article>
+            <span class="feature-icon">
+              <svg viewBox="0 0 24 24"><path d="M6 8h12v8H6zM9 5v3m6-3v3M9 16v3m6-3v3" /></svg>
+            </span>
+            <h3>Real-time team inbox</h3>
+            <p>Operators can work chats, contacts, groups, labels, notes, saved replies, and session health together.</p>
+          </article>
+          <article>
+            <span class="feature-icon">
+              <svg viewBox="0 0 24 24"><path d="M4 7h6v6H4zM14 4h6v6h-6zM14 14h6v6h-6zM10 10l4-3M10 10l4 7" /></svg>
+            </span>
+            <h3>Automation flows</h3>
+            <p>Trigger on messages, contacts, groups, calls, newsletters, webhooks, and conditions, then send actions.</p>
+          </article>
+          <article>
+            <span class="feature-icon">
+              <svg viewBox="0 0 24 24"><path d="M7 8h10M7 12h6M5 20h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2Z" /></svg>
+            </span>
+            <h3>Developer docs</h3>
+            <p>Swagger UI and JSON schemas make it easier to wire CRMs, ecommerce systems, and internal tools.</p>
+          </article>
+          <article>
+            <span class="feature-icon">
+              <svg viewBox="0 0 24 24"><path d="M12 3v18M4 8h16M6 16h12" /></svg>
+            </span>
+            <h3>WordPress integration</h3>
+            <p>Use the bundled plugin for contact forms and website workflows that need WhatsApp delivery.</p>
+          </article>
+          <article>
+            <span class="feature-icon">
+              <svg viewBox="0 0 24 24"><path d="M12 4 5 7v5c0 4.5 3 7 7 8 4-1 7-3.5 7-8V7l-7-3Z" /></svg>
+            </span>
+            <h3>Owned data plane</h3>
+            <p>Run Express, SQLite, Socket.IO, auth, logs, and maintenance on your server instead of renting a black box.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="workflow-section" id="automation">
+        <div class="section-shell">
+          <div class="workflow-copy">
+            <p class="section-label">Automation builder</p>
+            <h2>Promotions, support replies, handoffs, and alerts can all run from one flow layer</h2>
+            <p>
+              Build practical WhatsApp workflows from incoming events, message content, group activity, contact updates,
+              webhooks, AI steps, and database lookups.
+            </p>
+          </div>
+          <div class="workflow-rail">
+            <div class="workflow-step">
+              <span>1</span>
+              <strong>Capture</strong>
+              <p>Message, media, contact, group, status, newsletter, and webhook triggers.</p>
+            </div>
+            <div class="workflow-step">
+              <span>2</span>
+              <strong>Decide</strong>
+              <p>Conditions for direct chats, groups, regex, sender match, JSON payloads, and AI classification.</p>
+            </div>
+            <div class="workflow-step">
+              <span>3</span>
+              <strong>Act</strong>
+              <p>Send text, media, polls, documents, reactions, API calls, labels, profile updates, and group actions.</p>
+            </div>
+            <div class="workflow-step">
+              <span>4</span>
+              <strong>Measure</strong>
+              <p>Review logs, attendance, scheduled work, webhook outcomes, and session state from the dashboard.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="integration-section section-shell">
+        <div class="integration-panel">
+          <div>
+            <p class="section-label">For builders and agencies</p>
+            <h2>Package once, resell professional WhatsApp infrastructure many times</h2>
+          </div>
+          <div class="integration-grid">
+            <div>
+              <strong>Agency deployments</strong>
+              <p>Host isolated client workspaces, manage sessions, and deliver WhatsApp automation as a service.</p>
+            </div>
+            <div>
+              <strong>CRM and ecommerce</strong>
+              <p>Use REST endpoints and webhooks to connect orders, leads, reminders, and support tickets.</p>
+            </div>
+            <div>
+              <strong>WordPress sites</strong>
+              <p>Turn website forms into WhatsApp follow-ups with the included plugin and API client.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="pricing-section section-shell" id="pricing">
+        <div class="pricing-heading">
+          <p class="section-label">Launch packages</p>
+          <h2>Choose the license that fits your rollout</h2>
+          <p>Both options are built for self-hosted ownership. Final commercial terms can be adjusted for your deployment.</p>
+        </div>
+        <div class="pricing-grid" data-plan-grid>
+          <article class="price-card active" data-plan="Pro License">
+            <div class="price-top">
+              <h3>Pro License</h3>
+              <span>Best for one business</span>
+            </div>
+            <div class="price">Launch deal</div>
+            <p>Run WhatsApi for your own sales, support, reminders, and internal automations.</p>
+            <ul>
+              <li>Self-hosted server package</li>
+              <li>Dashboard and API documentation</li>
+              <li>Multi-session WhatsApp management</li>
+              <li>Automation nodes and webhook flows</li>
+              <li>WordPress integration files</li>
+            </ul>
+            <a class="button button-primary" href="#contact" data-plan-cta="Pro License">Request Pro</a>
+          </article>
+          <article class="price-card featured" data-plan="Agency License">
+            <div class="price-top">
+              <h3>Agency License</h3>
+              <span>Best for client work</span>
+            </div>
+            <div class="price">Promo bundle</div>
+            <p>Package WhatsApp automation for clients with repeatable deployment and handoff material.</p>
+            <ul>
+              <li>Everything in Pro</li>
+              <li>Agency deployment checklist</li>
+              <li>Client onboarding and operator flow</li>
+              <li>Priority setup review window</li>
+              <li>Commercial resale discussion</li>
+            </ul>
+            <a class="button button-primary" href="#contact" data-plan-cta="Agency License">Request Agency</a>
+          </article>
+          <article class="price-card" data-plan="Custom Rollout">
+            <div class="price-top">
+              <h3>Custom Rollout</h3>
+              <span>Best for hosted operations</span>
+            </div>
+            <div class="price">Quote</div>
+            <p>Get help shaping a hosted offer, migration, custom integration, or high-volume operator workflow.</p>
+            <ul>
+              <li>Architecture planning</li>
+              <li>Integration scoping</li>
+              <li>Role and permission model review</li>
+              <li>Automation map review</li>
+              <li>Launch support options</li>
+            </ul>
+            <a class="button button-secondary" href="#contact" data-plan-cta="Custom Rollout">Request quote</a>
+          </article>
+        </div>
+      </section>
+
+      <section class="faq-section section-shell">
+        <div>
+          <p class="section-label">Questions buyers ask</p>
+          <h2>Clear enough for technical teams, practical enough for operators</h2>
+        </div>
+        <div class="faq-list">
+          <details open>
+            <summary>Is this hosted or self-hosted?</summary>
+            <p>WhatsApi is designed as a self-hosted package. You run the Node server, databases, auth, dashboard, and integrations.</p>
+          </details>
+          <details>
+            <summary>Does it include a dashboard?</summary>
+            <p>Yes. The browser dashboard includes sessions, chats, contacts, groups, automation, logs, account controls, and tools.</p>
+          </details>
+          <details>
+            <summary>Can developers integrate it with other systems?</summary>
+            <p>Yes. The package exposes REST routes, Swagger docs, Socket.IO realtime updates, webhooks, and automation nodes.</p>
+          </details>
+          <details>
+            <summary>Can it be sold as an agency service?</summary>
+            <p>Yes. The Agency package is positioned for client deployments, setup review, onboarding, and resale planning.</p>
+          </details>
+        </div>
+      </section>
+
+      <section class="contact-section" id="contact">
+        <div class="section-shell contact-panel">
+          <div>
+            <p class="section-label">Buy WhatsApi</p>
+            <h2>Start with a launch package and turn WhatsApp into a real business channel</h2>
+            <p>
+              Pick a package, describe your use case, and prepare the deployment details your server or client rollout needs.
+            </p>
+          </div>
+          <form class="contact-form" data-contact-form>
+            <label>
+              Package
+              <select name="plan" data-plan-select>
+                <option>Pro License</option>
+                <option>Agency License</option>
+                <option>Custom Rollout</option>
+              </select>
+            </label>
+            <label>
+              Work email
+              <input name="email" type="email" placeholder="you@company.com" />
+            </label>
+            <label>
+              What do you want to launch?
+              <textarea name="message" rows="4" placeholder="Tell us about sessions, users, integrations, and automation goals."></textarea>
+            </label>
+            <button class="button button-primary" type="submit">Prepare purchase request</button>
+            <p class="form-note" data-form-note>Choose a package above to prepare your request.</p>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" role="img">
+            <path d="M12 3.1a8.7 8.7 0 0 0-7.4 13.3L3.4 21l4.8-1.1A8.7 8.7 0 1 0 12 3.1Zm-4 8.5c0-2.5 1.9-4.6 4.3-4.6 2.2 0 4 1.7 4 3.9 0 2.7-2.4 4.8-5.1 4.8H8v-4.1Z" />
+          </svg>
+        </span>
+        <span>WhatsApi</span>
+      </div>
+      <div class="footer-links">
+        <a href="/app">Dashboard</a>
+        <a href="/api-docs">API docs</a>
+        <a href="#pricing">Pricing</a>
+      </div>
+    </footer>
+
+    <script src="/landing.js?v=20260517-sales" defer></script>
+  </body>
+</html>

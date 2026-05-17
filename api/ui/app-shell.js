@@ -17,6 +17,25 @@ function registerAppShellRoutes(app, { getDb } = {}) {
     return true;
   }
 
+  function hasAppQuery(req) {
+    return Boolean(
+      req.query.token
+        || req.query.stoken
+        || req.query.utoken
+        || req.query.invite
+        || req.query.registrationInvite
+        || req.query.registerToken
+    );
+  }
+
+  function renderLanding(_req, res) {
+    res.set({
+      'Cache-Control': 'public, max-age=300',
+      Vary: 'Accept-Encoding',
+    });
+    return res.render('landing');
+  }
+
   function renderApp(req, res) {
     const db = typeof getDb === 'function' ? getDb() : null;
     const token = req.query.token;
@@ -108,8 +127,8 @@ function registerAppShellRoutes(app, { getDb } = {}) {
     });
   }
 
-  app.get('/dashboard', (_req, res) => res.redirect('/'));
-  app.get('/', renderApp);
+  app.get('/dashboard', (_req, res) => res.redirect('/app'));
+  app.get('/', (req, res) => (hasAppQuery(req) ? renderApp(req, res) : renderLanding(req, res)));
   app.get('/app', renderApp);
 }
 
