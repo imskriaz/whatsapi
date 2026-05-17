@@ -5,6 +5,7 @@
 - compacted the API Explorer catalog with smaller category and endpoint rows, reduced spacing, and denser request controls
 - moved request body, response, snippets, and response history into a clearer request/response workspace that collapses cleanly on mobile
 - fixed API Explorer mobile overflow by removing fixed response width and tightening responsive grid behavior
+- cache-busted the dashboard CSS and API Explorer script URLs so the compact layout loads immediately after deploy
 - validation:
   - `node --check dashboard/app-overlays.js`
   - `npm test`
