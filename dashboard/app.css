@@ -3490,6 +3490,134 @@ mark.msg-search-highlight {
   display: none !important;
 }
 
+.wa-layout.api-only-layout .sidebar,
+.wa-layout.api-only-layout #sidebarResizeHandle,
+.wa-layout.api-only-layout .main-pane,
+.wa-layout.api-only-layout #btnToggleSidebar,
+.wa-layout.api-only-layout #railChats,
+.wa-layout.api-only-layout #railStatus,
+.wa-layout.api-only-layout #railChannels,
+.wa-layout.api-only-layout #railCommunities {
+  display: none !important;
+}
+
+.wa-layout.api-only-layout .app-rail {
+  display: none !important;
+}
+
+.api-only-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--bg-3);
+  background: var(--bg-1);
+}
+
+.api-only-title {
+  min-width: 0;
+}
+
+.api-only-title-main {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-1);
+}
+
+.api-only-title-sub {
+  font-size: 12px;
+  color: var(--text-2);
+  margin-top: 2px;
+}
+
+.api-only-top-menu {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+
+.api-only-menu-trigger {
+  background: var(--bg-3);
+  border: 1px solid var(--bg-4);
+  color: var(--text-1);
+  border-radius: 7px;
+  padding: 8px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 92px;
+  min-height: 36px;
+}
+
+.api-only-menu-trigger:hover,
+.api-only-menu-trigger[aria-expanded="true"] {
+  background: var(--hover-overlay);
+}
+
+.api-only-context-menu {
+  position: fixed;
+  z-index: 9200;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border: 1px solid var(--bg-4);
+  border-radius: 10px;
+  background: var(--bg-2);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.48);
+}
+
+.api-only-context-item {
+  width: 100%;
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-1);
+  cursor: pointer;
+  font-size: 13px;
+  text-align: left;
+}
+
+.api-only-context-item i {
+  width: 18px;
+  flex-shrink: 0;
+  text-align: center;
+  color: var(--text-2);
+}
+
+.api-only-context-item:hover {
+  background: var(--hover-overlay);
+}
+
+.api-only-context-danger,
+.api-only-context-danger i {
+  color: #ef4444;
+}
+
+@media (max-width: 767px) {
+  .api-only-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .api-only-top-menu {
+    width: 100%;
+  }
+
+  .api-only-menu-trigger {
+    width: 100%;
+  }
+}
+
 /* Rail */
 .app-rail {
   flex-shrink: 0;

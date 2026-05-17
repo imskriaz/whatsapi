@@ -66,6 +66,10 @@ function isWhatsappRouteAllowedWhenUiDisabled(method = 'GET', pathname = '') {
   if (verb === 'POST' && /^\/bulk\/send$/i.test(path)) return true;
   if (verb === 'GET' && /^\/chats\/bulk-status\/[^/]+$/i.test(path)) return true;
   if (verb === 'POST' && /^\/chats\/bulk-jobs$/i.test(path)) return true;
+  if (verb === 'POST' && /^\/messages\/schedule$/i.test(path)) return true;
+  if (verb === 'GET' && /^\/messages\/scheduled$/i.test(path)) return true;
+  if (['DELETE', 'PATCH', 'PUT'].includes(verb) && /^\/messages\/scheduled\/[^/]+$/i.test(path)) return true;
+  if (verb === 'POST' && /^\/messages\/scheduled\/[^/]+\/send-now$/i.test(path)) return true;
   return false;
 }
 

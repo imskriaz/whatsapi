@@ -145,6 +145,9 @@ function createUiPurgeFixtureDb() {
     assert.strictEqual(validateUserFeatures({ ui: true, api: false, automation: true }).ok, true);
     assert.strictEqual(isWhatsappRouteAllowedWhenUiDisabled('POST', '/api/send'), true);
     assert.strictEqual(isWhatsappRouteAllowedWhenUiDisabled('GET', '/api/sessions'), true);
+    assert.strictEqual(isWhatsappRouteAllowedWhenUiDisabled('POST', '/api/messages/schedule'), true);
+    assert.strictEqual(isWhatsappRouteAllowedWhenUiDisabled('GET', '/api/messages/scheduled'), true);
+    assert.strictEqual(isWhatsappRouteAllowedWhenUiDisabled('POST', '/api/messages/scheduled/42/send-now'), true);
     assert.strictEqual(isWhatsappRouteAllowedWhenUiDisabled('POST', '/api/chats/messages'), false);
     assert.strictEqual(isWhatsappRouteAllowedWhenUiDisabled('GET', '/api/groups'), false);
   });

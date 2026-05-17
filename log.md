@@ -1,5 +1,17 @@
 # WhatsApi Rewrite Log
 
+## 2026-05-17 - API-only workspace context menu and schedules
+
+- moved API-only rail actions into a compact context menu when a user's WhatsApp UI feature is disabled, while hiding chat/sidebar panes
+- preserved API Explorer padding in API-only and overlay contexts
+- added API-only shortcuts for logs, tools, scheduled messages, automation, account settings, and the super-admin panel
+- aligned the UI-disabled route allowlist with scheduled-message API endpoints
+- validation:
+  - `node --check dashboard/app-overlays.js`
+  - `node --check api/core/user-features.js`
+  - `npm test`
+  - Playwright render check on `/app` with a temporary UI-disabled super-admin user confirmed the context menu, schedule modal, admin panel, mobile layout, and API Explorer padding
+
 ## 2026-05-16 - User feature access toggles
 
 - added admin-managed user feature flags for WhatsApp UI, API access, and Automation access, with validation that at least UI or API remains enabled

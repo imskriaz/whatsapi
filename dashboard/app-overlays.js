@@ -1231,7 +1231,9 @@ async function getApiExplorerEndpoints() {
 
 async function buildApiExplorer(bodyEl, prefill = null) {
   bodyEl.innerHTML = '<div style="color:var(--text-2);font-size:12px;">Loading API catalog...</div>';
+  const existingPadding = bodyEl.style.padding || '';
   bodyEl.style.cssText = 'display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto';
+  if (existingPadding) bodyEl.style.padding = existingPadding;
   let catalog;
   try {
     catalog = await getApiExplorerEndpoints();
@@ -1811,45 +1813,139 @@ function renderApiOnlyWorkspace() {
   if (!mainLayout) return;
   const waLayout = mainLayout.querySelector('.wa-layout');
   const mobileDock = document.getElementById('mobileBottomDock');
-  if (waLayout) waLayout.style.display = 'none';
+  if (waLayout) {
+    waLayout.style.display = '';
+    waLayout.classList.add('api-only-layout');
+  }
   if (mobileDock) mobileDock.style.display = 'none';
 
   let shell = document.getElementById('apiOnlyWorkspace');
   if (!shell) {
     shell = document.createElement('div');
     shell.id = 'apiOnlyWorkspace';
-    shell.style.cssText = 'height:100%;display:flex;flex-direction:column;background:var(--bg-0);color:var(--text-1);min-height:0;';
-    mainLayout.appendChild(shell);
+    shell.style.cssText = 'height:100%;display:flex;flex-direction:column;background:var(--bg-0);color:var(--text-1);min-height:0;flex:1;min-width:0;';
   }
+  if (waLayout && shell.parentElement !== waLayout) waLayout.appendChild(shell);
+  else if (!waLayout && shell.parentElement !== mainLayout) mainLayout.appendChild(shell);
   shell.style.display = 'flex';
+  const featureFlags = typeof getUserFeatureFlags === 'function'
+    ? getUserFeatureFlags(state.user)
+    : { ui: false, api: true, automation: true };
+  const isSuperAdmin = typeof isDashboardSuperAdminRole === 'function'
+    ? isDashboardSuperAdminRole(state.user?.role)
+    : String(state.user?.role || '').trim().toLowerCase() === 'super_admin';
   shell.innerHTML = `
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--bg-3);background:var(--bg-1);">
-      <div style="min-width:0;">
-        <div style="font-size:16px;font-weight:700;color:var(--text-1);">API Workspace</div>
-        <div style="font-size:12px;color:var(--text-2);margin-top:2px;">WhatsApp chat UI is disabled for this user. API access remains available.</div>
+    <div class="api-only-header">
+      <div class="api-only-title">
+        <div class="api-only-title-main">API Workspace</div>
+        <div class="api-only-title-sub">WhatsApp chat UI is disabled for this user. API access, schedules, and account tools remain available.</div>
       </div>
-      <div style="display:flex;gap:8px;align-items:center;flex-shrink:0;">
-        <button type="button" id="apiOnlyAccountBtn" style="background:var(--bg-3);border:1px solid var(--bg-4);color:var(--text-1);border-radius:7px;padding:7px 11px;font-size:12px;cursor:pointer;"><i class="bi bi-person-circle"></i> Account</button>
-        <button type="button" id="apiOnlyLogoutBtn" style="background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.28);color:#ef4444;border-radius:7px;padding:7px 11px;font-size:12px;cursor:pointer;"><i class="bi bi-box-arrow-right"></i> Logout</button>
+      <div class="api-only-top-menu" aria-label="API-only navigation">
+        <button type="button" id="apiOnlyMenuBtn" class="api-only-menu-trigger" aria-haspopup="menu" aria-expanded="false">
+          <i class="bi bi-grid-3x3-gap"></i> Menu
+        </button>
       </div>
     </div>
-    <div id="apiOnlyExplorerBody" style="flex:1;min-height:0;overflow:auto;padding:14px;"></div>
+    <div id="apiOnlyExplorerBody" style="flex:1;min-height:0;overflow:auto;padding:18px;"></div>
   `;
+  refreshApiOnlySessions().catch(() => {});
   const body = shell.querySelector('#apiOnlyExplorerBody');
   buildApiExplorer(body).catch((error) => {
     body.innerHTML = `<div style="color:#ef4444;font-size:13px;">${escapeHtml(error?.message || 'Failed to load API explorer')}</div>`;
   });
-  shell.querySelector('#apiOnlyAccountBtn').onclick = () => openUserSettingsOverlay?.('apikey');
-  shell.querySelector('#apiOnlyLogoutBtn').onclick = () => logout();
+  const menuBtn = shell.querySelector('#apiOnlyMenuBtn');
+  if (menuBtn) menuBtn.onclick = () => openApiOnlyContextMenu(menuBtn, { featureFlags, isSuperAdmin });
 }
 
 function clearApiOnlyWorkspace() {
+  closeApiOnlyContextMenu();
   const shell = document.getElementById('apiOnlyWorkspace');
   if (shell) shell.style.display = 'none';
   const waLayout = document.querySelector('#mainLayout .wa-layout');
   const mobileDock = document.getElementById('mobileBottomDock');
-  if (waLayout) waLayout.style.display = '';
+  if (waLayout) {
+    waLayout.style.display = '';
+    waLayout.classList.remove('api-only-layout');
+  }
   if (mobileDock) mobileDock.style.display = '';
+}
+
+async function refreshApiOnlySessions() {
+  const res = await apiFetch('/api/sessions');
+  if (!res.ok) return [];
+  const data = await res.json();
+  const sessions = data.success && Array.isArray(data.data) ? data.data : [];
+  state.sessions = sessions;
+  if (!state.activeSessionId && sessions[0]?.sessionId) state.activeSessionId = sessions[0].sessionId;
+  return sessions;
+}
+
+function closeApiOnlyContextMenu() {
+  const existing = document.getElementById('apiOnlyContextMenu');
+  if (existing) existing.remove();
+  const trigger = document.getElementById('apiOnlyMenuBtn');
+  if (trigger) trigger.setAttribute('aria-expanded', 'false');
+}
+
+function openApiOnlyContextMenu(anchor, { featureFlags = {}, isSuperAdmin = false } = {}) {
+  const existing = document.getElementById('apiOnlyContextMenu');
+  if (existing) {
+    closeApiOnlyContextMenu();
+    return;
+  }
+  const menu = document.createElement('div');
+  menu.id = 'apiOnlyContextMenu';
+  menu.className = 'api-only-context-menu';
+  menu.setAttribute('role', 'menu');
+
+  const items = [
+    { id: 'logs', icon: 'bi-activity', label: 'Logs', action: () => openLogsGroupOverlay?.() },
+    { id: 'tools', icon: 'bi-wrench-adjustable', label: 'Tools', action: () => openToolsGroupOverlay?.({ tab: 'api' }) },
+    { id: 'scheduled', icon: 'bi-clock-history', label: 'Scheduled', action: () => openToolsGroupOverlay?.({ tab: 'scheduled' }) },
+    ...(featureFlags.automation ? [{ id: 'automation', icon: 'bi-robot', label: 'Automation', action: () => openAutomationOverlay?.() }] : []),
+    ...(isSuperAdmin ? [{ id: 'admin', icon: 'bi-shield-lock-fill', label: 'Admin panel', action: () => openAdminPanelOverlay?.() }] : []),
+    { id: 'account', icon: 'bi-person-circle', label: 'Account settings', action: () => openUserSettingsOverlay?.('apikey') },
+    { id: 'logout', icon: 'bi-box-arrow-right', label: 'Logout', danger: true, action: () => logout() },
+  ];
+
+  for (const item of items) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'api-only-context-item' + (item.danger ? ' api-only-context-danger' : '');
+    btn.setAttribute('role', 'menuitem');
+    btn.innerHTML = `<i class="bi ${item.icon}"></i><span>${escapeHtml(item.label)}</span>`;
+    btn.onclick = () => {
+      closeApiOnlyContextMenu();
+      item.action?.();
+    };
+    menu.appendChild(btn);
+  }
+
+  document.body.appendChild(menu);
+  if (anchor) anchor.setAttribute('aria-expanded', 'true');
+
+  const rect = anchor?.getBoundingClientRect?.() || { left: window.innerWidth - 230, right: window.innerWidth - 18, bottom: 56 };
+  const width = Math.min(230, window.innerWidth - 16);
+  let left = Math.min(rect.right - width, window.innerWidth - width - 8);
+  if (left < 8) left = 8;
+  let top = rect.bottom + 8;
+  const height = menu.offsetHeight || 310;
+  if (top + height > window.innerHeight - 8) top = Math.max(8, rect.top - height - 8);
+  menu.style.width = `${width}px`;
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+
+  const closeOnOutside = (event) => {
+    if (menu.contains(event.target) || anchor?.contains?.(event.target)) return;
+    closeApiOnlyContextMenu();
+  };
+  const closeOnEscape = (event) => {
+    if (event.key !== 'Escape') return;
+    closeApiOnlyContextMenu();
+    document.removeEventListener('keydown', closeOnEscape);
+  };
+  setTimeout(() => document.addEventListener('mousedown', closeOnOutside, { once: true }), 0);
+  document.addEventListener('keydown', closeOnEscape, { once: true });
 }
 
 
@@ -3882,21 +3978,36 @@ function openToolsGroupOverlay(options = {}) {
           } catch (err) { const ed=document.createElement('div');ed.style.color='#ef4444';ed.textContent='Error: '+err.message;listDiv.innerHTML='';listDiv.appendChild(ed); }
         }
 
-        newBtn.onclick = () => {
-          if (!state.activeSessionId) { showToast('Connect a session first'); return; }
+        newBtn.onclick = async () => {
+          const features = typeof getUserFeatureFlags === 'function' ? getUserFeatureFlags(state.user) : { ui: true };
+          if (!features.ui && (!Array.isArray(state.sessions) || !state.sessions.length)) {
+            await refreshApiOnlySessions().catch(() => []);
+          }
+          const uiDisabled = features.ui === false;
+          if (!state.activeSessionId && !uiDisabled) { showToast('Connect a session first'); return; }
+          const sessionFields = uiDisabled ? [{
+            name: 'sessionId',
+            label: 'Session ID',
+            type: 'text',
+            placeholder: 'session_xxx',
+            value: state.activeSessionId || state.sessions?.[0]?.sessionId || '',
+          }] : [];
           openSimpleFormOverlay({
             title: 'Schedule message',
             submitLabel: 'Schedule',
             fields: [
+              ...sessionFields,
               { name: 'phone', label: 'Phone number (e.g. 628123456789) or leave blank to use current chat', type: 'text', placeholder: state.activeChatId && typeof _extractIdentityPhone === 'function' ? _extractIdentityPhone(state.activeChatId) : (state.activeChatId ? state.activeChatId.replace(/@.*/, '') : '628123456789') },
               { name: 'message', label: 'Message', type: 'textarea', placeholder: 'Type your message...' },
               { name: 'sendAt', label: 'Send at (local time)', type: 'datetime-local', placeholder: '' },
             ],
             onSubmit: async (values, ol) => {
               if (!values.message || !values.sendAt) { showToast('Message and send time required'); return; }
+              const sessionId = values.sessionId || state.activeSessionId;
+              if (!sessionId) { showToast('Session ID is required'); return; }
               let chatId = values.phone ? values.phone.replace(/[^0-9]/g, '') + '@s.whatsapp.net' : state.activeChatId;
               if (!chatId) { showToast('Enter a phone number or open a chat'); return; }
-              const r = await apiFetch('/api/messages/schedule', { method: 'POST', body: JSON.stringify({ sessionId: state.activeSessionId, chatId, message: values.message, sendAt: new Date(values.sendAt).getTime(), replyTo: state.replyToMessage ? state.replyToMessage.id : undefined }) });
+              const r = await apiFetch('/api/messages/schedule', { method: 'POST', body: JSON.stringify({ sessionId, chatId, message: values.message, sendAt: new Date(values.sendAt).getTime(), replyTo: state.replyToMessage ? state.replyToMessage.id : undefined }) });
               const d = await r.json();
               if (d.success) {
                 ol.remove();
@@ -3905,7 +4016,7 @@ function openToolsGroupOverlay(options = {}) {
                 if (typeof upsertScheduledMessageInTimeline === 'function') {
                   upsertScheduledMessageInTimeline({
                     ...(d.data || {}),
-                    sessionId: state.activeSessionId,
+                    sessionId,
                     chatId,
                     message: values.message,
                     sendAt: new Date(values.sendAt).getTime(),
@@ -3942,7 +4053,8 @@ function openToolsGroupOverlay(options = {}) {
     return origRemove();
   };
   // Auto-open first tab
-  visibleTabs[0].onClick(result.body, result.setTabActive);
+  const initialTab = visibleTabs.find((tab) => tab.id === options.tab) || visibleTabs[0];
+  initialTab.onClick(result.body, result.setTabActive);
 }
 
 
