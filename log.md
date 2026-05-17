@@ -1,5 +1,15 @@
 # WhatsApi Rewrite Log
 
+## 2026-05-17 - Automation and API session switcher positioning
+
+- changed the standalone Automation header session phone/id label into a clickable switcher that opens a compact session menu and reloads the builder for the selected session
+- tightened the Automation topbar so the session switcher and dashboard link stay aligned on one row, including mobile widths
+- fixed dashboard session picker positioning for the API-only top session switcher by right-aligning it to the topbar button and using the real popup width for viewport clamping
+- cache-busted the changed Automation and dashboard assets
+- validation:
+  - `node --check automation/page.js`
+  - `node --check dashboard/app-sessions.js`
+
 ## 2026-05-17 - WordPress trigger picker follow-up
 
 - exposed the new WordPress, BuddyPress, and WooCommerce object triggers in the Automation event selector instead of filtering them out with generic object triggers
@@ -14,6 +24,7 @@
 - made the plugin include the configured default `sessionId` in structured event payloads and support `/api/automation/events/{source}` endpoint routing
 - added a WordPress-side Flow Builder screen that saves simple WordPress/BuddyPress/WooCommerce trigger flows into the app via `/api/automation/flows`, so they appear in the main Automation screen
 - added Flow Builder controls to push sample events and source-specific sync snapshots into the app automation event intake
+- added `/api/automation/nodes` metadata and expanded the WordPress Flow Builder to save either Send Message or Call API action flows
 - validation:
   - `node --check api/whatsapp/runtime.js`
   - `node --check automation/app-automation.js`
@@ -30,6 +41,7 @@
 
 - optimized AI Module prompts with minified tool payloads, context/memory character budgets, token estimates, and stricter provider-neutral JSON contracts for reliable LLM output
 - hardened AI response JSON parsing for common provider drift such as fenced output, prose wrappers, trailing commas, unquoted keys, and simple single-quoted strings
+- normalized provider-shaped AI JSON envelopes, aliases, array responses, missing-field shapes, and pending data merge before domain-specific bot repairs run
 - exposed prompt budget and compacting controls on AI Generate, AI Module, and the legacy AI node definitions
 - validation:
   - `node --check api/whatsapp/runtime.js`
@@ -14953,7 +14965,7 @@ Result:
   - `node --check public/landing.js`
   - `npm run server:restart`
   - Playwright live render checks for `http://localhost:3000/`, `/app`, and `/?invite=test-token`
-  - Playwright desktop and mobile screenshots for the landing page, including pricing CTA, package selection, purchase-request form, and mobile menu interactions
+  - Playwright desktop and mobile screenshots for the landing page, including pricing CTA, package selection, included-license cards, purchase-request form, copyable purchase brief, and mobile menu interactions
   - `npm test`
 
 ## 2026-05-11 - Stale connecting session recovery

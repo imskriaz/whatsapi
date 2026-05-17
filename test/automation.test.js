@@ -1172,6 +1172,42 @@ function createUiPurgeFixtureDb() {
     });
   });
 
+  await runTest('automation AI response normalization stabilizes provider-shaped JSON', async () => {
+    await withRuntime(async (runtime) => {
+      const arrayResponse = runtime.normalizeAutomationAiResponseJson([
+        {
+          intent: 'membership_help',
+          message: 'Please share your batch.',
+          missingFields: 'batch, phone',
+        },
+      ], { text: 'Need membership help' });
+      assert.strictEqual(arrayResponse.route, 'organisation_service');
+      assert.strictEqual(arrayResponse.type, 'membership_help');
+      assert.strictEqual(arrayResponse.reply, 'Please share your batch.');
+      assert.deepStrictEqual(arrayResponse.missing, { fields: [], count: 0 });
+      assert.deepStrictEqual(arrayResponse.data, {});
+
+      const nestedResponse = runtime.normalizeAutomationAiResponseJson({
+        result: {
+          route: 'ask_followup',
+          aiType: 'blood_request',
+          bloodGroup: 'B+',
+          missing: ['location', 'required_date'],
+          text: 'Please share location and date.',
+        },
+      }, {
+        text: 'Need B+ blood',
+        pendingData: { requester: 'Riaz' },
+      });
+      assert.strictEqual(nestedResponse.route, 'ask_followup');
+      assert.strictEqual(nestedResponse.type, 'blood_request');
+      assert.strictEqual(nestedResponse.data.bloodGroup, 'B Positive');
+      assert.strictEqual(nestedResponse.data.requester, 'Riaz');
+      assert.deepStrictEqual(nestedResponse.missing, { fields: ['location', 'required_date'], count: 2 });
+      assert.match(nestedResponse.reply, /location/i);
+    });
+  });
+
   await runTest('automation AI module validation accepts structured task instead of prompt', async () => {
     const definition = automationRoutes._test.normalizeFlowDefinition({
       nodes: [

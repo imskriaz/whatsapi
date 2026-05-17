@@ -1006,6 +1006,62 @@ function automationMissingFieldCount(responseJson = null) {
   return 0;
 }
 
+function automationNormalizeMissingShape(value = null) {
+  if (Array.isArray(value)) {
+    const fields = value.map((field) => automationSafeOutputKey(field)).filter(Boolean);
+    return { fields, count: fields.length };
+  }
+  if (typeof value === 'string') {
+    const fields = value
+      .split(/\r?\n|,/)
+      .map((field) => automationSafeOutputKey(field))
+      .filter(Boolean);
+    return { fields, count: fields.length };
+  }
+  if (value && typeof value === 'object') {
+    const fields = Array.isArray(value.fields)
+      ? value.fields.map((field) => automationSafeOutputKey(field)).filter(Boolean)
+      : [];
+    const countValue = Number(value.count);
+    return { fields, count: Number.isFinite(countValue) && countValue >= 0 ? countValue : fields.length };
+  }
+  return { fields: [], count: 0 };
+}
+
+function automationNormalizeAiResponseEnvelope(responseJson = null, context = {}) {
+  let response = responseJson;
+  if (Array.isArray(response)) {
+    response = automationFirstObject(response)
+      || { data: response };
+  }
+  if (!response || typeof response !== 'object') return responseJson;
+  response = { ...response };
+  const nested = response.responseJson || response.result || response.output || response.answer;
+  if (nested && typeof nested === 'object' && !Array.isArray(nested)) {
+    response = { ...nested, ...response };
+    delete response.responseJson;
+    delete response.result;
+    delete response.output;
+    delete response.answer;
+  }
+  if (!trimAutomationText(response.route)) response.route = response.intent || response.category || response.action || response.path || '';
+  if (!trimAutomationText(response.type)) response.type = response.aiType || response.intent || response.category || response.kind || '';
+  if (!trimAutomationText(response.reply)) response.reply = response.message || response.text || response.response || response.answerText || '';
+  if (!response.data || typeof response.data !== 'object' || Array.isArray(response.data)) {
+    const data = {};
+    ['bloodGroup', 'location', 'required_date', 'requiredDate', 'date', 'phone', 'name', 'service', 'subject'].forEach((key) => {
+      if (response[key] != null && trimAutomationText(response[key]) !== '') data[key] = response[key];
+    });
+    response.data = data;
+  }
+  response.missing = automationNormalizeMissingShape(response.missing ?? response.missingFields ?? response.requiredMissing);
+  const pendingData = context.pendingData && typeof context.pendingData === 'object' && !Array.isArray(context.pendingData)
+    ? context.pendingData
+    : {};
+  if (Object.keys(pendingData).length) response.data = { ...pendingData, ...response.data };
+  return response;
+}
+
 function normalizeAutomationBloodGroup(value = '') {
   const text = trimAutomationText(value)
     .replace(/\+\s*ve\b/ig, '+')
@@ -11288,7 +11344,7 @@ class SessionRuntime {
   }
 
   normalizeAutomationAiResponseJson(responseJson = null, context = {}) {
-    return normalizeAutomationBloodAiResponse(normalizeAutomationProfessionalAiResponse(responseJson, context), context);
+    return normalizeAutomationBloodAiResponse(normalizeAutomationProfessionalAiResponse(automationNormalizeAiResponseEnvelope(responseJson, context), context), context);
   }
 
   buildAutomationAiModuleRequest(context = {}, nodeData = {}) {
