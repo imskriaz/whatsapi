@@ -1,5 +1,15 @@
 # WhatsApi Rewrite Log
 
+## 2026-05-17 - Fetch command server restart
+
+- replaced the inline `npm run fetch` shell chain with `automation/fetch-restart.mjs`, preserving the existing `git fetch`, `git reset --hard origin/main`, `git clean`, and `npm install` steps before restarting the local server
+- added `npm run server:restart` for restart-only validation without running the destructive fetch/reset path
+- validation:
+  - `node --check automation/fetch-restart.mjs`
+  - package JSON parse check
+  - `npm run server:restart` started `node index.js` and confirmed `GET /api/health`
+  - `npm test`
+
 ## 2026-05-17 - API-only workspace context menu and schedules
 
 - moved API-only rail actions into a compact context menu when a user's WhatsApp UI feature is disabled, while hiding chat/sidebar panes
