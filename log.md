@@ -12,6 +12,7 @@
   - `node --check dashboard/app-overlays.js`
   - `node --check dashboard/app-socket.js`
   - `npm test`
+
 ## 2026-05-17 - Automation AI memory node
 
 - added an `AI Memory` automation node that loads saved pending follow-up context, compacts current or all flow memory, and exposes memory fields for downstream AI Module tools
@@ -58,6 +59,9 @@
 - exposed AI module run details (`aiModule`, `aiTools`, `compactContext`, `memorySummary`, `transformedText`, `promptChars`) to flow outputs and saved run traces
 - added `Try AI / Preview` dry-run support for AI Module and promptless AI Generate, so flow tests can inspect the compacted AI request without an API key or provider call
 - added a deterministic `AI Memory` node that loads saved follow-up contexts, auto-compacts them for downstream module tools, and exposes memory fields without a provider call
+- added a deterministic `AI Transform` node that normalizes text and compacts context as providerless tool outputs for AI Module and downstream flow steps
+- let AI Module consume upstream `compactContext` / `compactData` automatically, so transform/context tool output does not need to be remapped by hand
+- added a deterministic `AI Schema` node that builds reusable JSON schema/output contracts for AI Module without provider settings or prompt instructions
 - validation:
   - `node --check api/whatsapp/runtime.js`
   - `node --check automation/routes.js`
@@ -65,6 +69,8 @@
   - `node --check automation/nodes/registry.js`
   - `node --check automation/nodes/action_ai_module.js`
   - `node --check automation/nodes/action_ai_memory.js`
+  - `node --check automation/nodes/action_ai_transform.js`
+  - `node --check automation/nodes/action_ai_schema.js`
   - `node --check test/automation.test.js`
   - `npm test`
 

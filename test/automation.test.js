@@ -1232,6 +1232,103 @@ function createUiPurgeFixtureDb() {
     assert.ok(fields.includes('hasMemory'));
   });
 
+  await runTest('automation AI transform node normalizes text and compacts context without provider', async () => {
+    await withRuntime(async (runtime) => {
+      const result = await runtime.executeAutomationNode({
+        id: 'transform',
+        type: 'action_ai_transform',
+        data: {
+          label: 'AI Transform',
+          text: '  HELP   Me with https://example.com Membership  ',
+          transform: 'trim, normalize_whitespace, lowercase, strip_urls',
+          context: {
+            text: 'large context',
+            rawMessage: { message: 'raw should stay out of compact context' },
+            nested: { keep: 'yes' },
+          },
+          maxString: 120,
+        },
+      }, {}, {});
+
+      assert.strictEqual(result.pass, true);
+      assert.strictEqual(result.producedOutputs.text, 'help me with membership');
+      assert.strictEqual(result.producedOutputs.transformedText, 'help me with membership');
+      assert.deepStrictEqual(result.producedOutputs.transformRules, ['trim', 'normalize_whitespace', 'lowercase', 'strip_urls']);
+      assert.strictEqual(result.producedOutputs.compactData.nested.keep, 'yes');
+      assert.ok(!result.producedOutputs.compactText.includes('raw should stay out'));
+
+      const request = runtime.buildAutomationAiModuleRequest({
+        text: result.producedOutputs.text,
+        compactData: result.producedOutputs.compactData,
+        task: 'Route the normalized request.',
+        schema: 'route:string\ntype:string',
+        aiTools: 'context,schema',
+      });
+      assert.ok(request.prompt.includes('help me with membership'));
+      assert.ok(request.prompt.includes('large context'));
+      assert.ok(!request.prompt.includes('https://example.com'));
+    });
+  });
+
+  await runTest('automation AI transform node validates without provider settings', async () => {
+    const definition = automationRoutes._test.normalizeFlowDefinition({
+      nodes: [
+        { id: 'incoming', type: 'trigger_incoming_message', data: { label: 'Incoming' } },
+        { id: 'transform', type: 'action_ai_transform', data: { label: 'AI Transform', transform: 'trim' } },
+      ],
+      edges: [{ from: 'incoming', to: 'transform' }],
+    });
+    assert.deepStrictEqual(automationRoutes._test.validateAutomationDefinition(definition), []);
+    const fields = automationRoutes._test.flowNodeFields('action_ai_transform', definition.nodes[1].data);
+    assert.ok(fields.includes('transformedText'));
+    assert.ok(fields.includes('compactData'));
+  });
+
+  await runTest('automation AI schema node builds reusable output contract for module tools', async () => {
+    await withRuntime(async (runtime) => {
+      const result = await runtime.executeAutomationNode({
+        id: 'schema',
+        type: 'action_ai_schema',
+        data: {
+          label: 'AI Schema',
+          outputFields: 'route:string\ntype:string\nreply:string\nmissing:object',
+          requiredFields: 'route,type,reply',
+        },
+      }, {}, {});
+
+      assert.strictEqual(result.pass, true);
+      assert.strictEqual(result.producedOutputs.hasSchema, true);
+      assert.strictEqual(result.producedOutputs.responseFormat, 'json');
+      assert.strictEqual(result.producedOutputs.schemaJson.type, 'object');
+      assert.strictEqual(result.producedOutputs.schemaJson.properties.route.type, 'string');
+      assert.deepStrictEqual(result.producedOutputs.requiredFields, ['route', 'type', 'reply']);
+
+      const request = runtime.buildAutomationAiModuleRequest({
+        text: 'Need help with membership',
+        task: 'Route this request.',
+        schemaJson: result.producedOutputs.schemaJson,
+        aiTools: 'context,schema',
+      });
+      assert.strictEqual(request.responseFormat, 'json');
+      assert.ok(request.prompt.includes('"required"'));
+      assert.ok(request.prompt.includes('"route"'));
+    });
+  });
+
+  await runTest('automation AI schema node validates without provider settings', async () => {
+    const definition = automationRoutes._test.normalizeFlowDefinition({
+      nodes: [
+        { id: 'incoming', type: 'trigger_incoming_message', data: { label: 'Incoming' } },
+        { id: 'schema', type: 'action_ai_schema', data: { label: 'AI Schema', outputFields: 'route:string' } },
+      ],
+      edges: [{ from: 'incoming', to: 'schema' }],
+    });
+    assert.deepStrictEqual(automationRoutes._test.validateAutomationDefinition(definition), []);
+    const fields = automationRoutes._test.flowNodeFields('action_ai_schema', definition.nodes[1].data);
+    assert.ok(fields.includes('schemaJson'));
+    assert.ok(fields.includes('responseFormat'));
+  });
+
   await runTest('automation AI dry run previews module and promptless generate without provider key', async () => {
     const definition = automationRoutes._test.normalizeFlowDefinition({
       nodes: [

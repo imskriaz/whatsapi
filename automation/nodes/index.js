@@ -91,6 +91,8 @@
   "action_http.js",
   "action_db.js",
   "action_ai_memory.js",
+  "action_ai_transform.js",
+  "action_ai_schema.js",
   "action_ai_module.js",
   "action_ai_generate.js",
   "action_ai.js",

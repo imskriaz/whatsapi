@@ -1270,7 +1270,7 @@ const AUTOMATION_PENDING_TOPIC_STOPWORDS = new Set([
 const AUTOMATION_PENDING_EXPLICIT_NEW_TOPIC_RE = /\b(?:forget|ignore|cancel|clear|start\s+over|new\s+(?:request|topic|question)|different\s+(?:request|topic|question)|another\s+(?:thing|request|topic|question)|unrelated|not\s+that|instead)\b/i;
 const AUTOMATION_PENDING_STANDALONE_INTENT_RE = /\b(?:apply|book|buy|cancel|change|create|donor|event|explain|find|job|join|membership|price|register|search|service|tell|update|what|when|where|why|how)\b/i;
 const AUTOMATION_AI_GENERATE_ACTIONS = new Set(['action_ai_generate', 'action_ai', 'action_ai_module']);
-const AUTOMATION_PENDING_COMPLETION_SKIP_ACTIONS = new Set(['action_ai_generate', 'action_ai', 'action_ai_module', 'action_ai_memory', 'action_ai_classify', 'action_delay', 'action_presence', 'action_contact_lookup']);
+const AUTOMATION_PENDING_COMPLETION_SKIP_ACTIONS = new Set(['action_ai_generate', 'action_ai', 'action_ai_module', 'action_ai_memory', 'action_ai_transform', 'action_ai_schema', 'action_ai_classify', 'action_delay', 'action_presence', 'action_contact_lookup']);
 
 function automationTopicTokens(...values) {
   const tokens = new Set();
@@ -1679,7 +1679,30 @@ const AUTOMATION_AI_MEMORY_OUTPUT_FIELDS = [
   'compactContext',
   'transformedText',
 ];
-const AUTOMATION_AI_RESERVED_OUTPUT_FIELDS = new Set([...AUTOMATION_AI_MODULE_OUTPUT_FIELDS, ...AUTOMATION_AI_MEMORY_OUTPUT_FIELDS]);
+const AUTOMATION_AI_TRANSFORM_OUTPUT_FIELDS = [
+  'result',
+  'error',
+  'text',
+  'transformedText',
+  'originalText',
+  'transformRules',
+  'compactContext',
+  'compactData',
+  'compactText',
+  'hasText',
+];
+const AUTOMATION_AI_SCHEMA_OUTPUT_FIELDS = [
+  'result',
+  'error',
+  'schema',
+  'schemaJson',
+  'schemaText',
+  'outputFields',
+  'requiredFields',
+  'responseFormat',
+  'hasSchema',
+];
+const AUTOMATION_AI_RESERVED_OUTPUT_FIELDS = new Set([...AUTOMATION_AI_MODULE_OUTPUT_FIELDS, ...AUTOMATION_AI_MEMORY_OUTPUT_FIELDS, ...AUTOMATION_AI_TRANSFORM_OUTPUT_FIELDS, ...AUTOMATION_AI_SCHEMA_OUTPUT_FIELDS]);
 const AUTOMATION_AI_AUTO_OUTPUT_RESERVED_FIELDS = new Set([
   ...AUTOMATION_AI_BASE_OUTPUT_FIELDS,
   'chatId',
@@ -2037,9 +2060,66 @@ function automationAiJsonSchemaFromFields(fields = '') {
       const name = automationSafeOutputKey(rawName);
       if (!name) return;
       const type = trimAutomationText(rawType || 'string').toLowerCase();
-      properties[name] = ['string', 'number', 'boolean', 'object', 'array'].includes(type) ? type : 'string';
+      properties[name] = { type: ['string', 'number', 'integer', 'boolean', 'object', 'array', 'null'].includes(type) ? type : 'string' };
     });
   return Object.keys(properties).length ? { type: 'object', properties } : null;
+}
+
+function automationAiSchemaType(value = '') {
+  if (value && typeof value === 'object') {
+    if (value.type || value.properties || value.items || value.enum) return value;
+    return automationAiSchemaFromShape(value);
+  }
+  const type = trimAutomationText(value || 'string').toLowerCase();
+  if (['string', 'number', 'integer', 'boolean', 'object', 'array', 'null'].includes(type)) return { type };
+  return { type: 'string' };
+}
+
+function automationAiSchemaFromShape(shape = null) {
+  if (!shape || typeof shape !== 'object') return null;
+  if (shape.type || shape.properties || shape.items || shape.enum) return shape;
+  const properties = {};
+  Object.entries(shape).forEach(([rawName, rawType]) => {
+    const name = automationSafeOutputKey(rawName);
+    if (!name) return;
+    properties[name] = automationAiSchemaType(rawType);
+  });
+  return Object.keys(properties).length ? { type: 'object', properties } : null;
+}
+
+function automationAiSchemaRequiredFields(value = '') {
+  const parsed = automationParseMaybeJson(value, null);
+  const raw = Array.isArray(parsed) ? parsed : String(value || '').split(/\r?\n|,/);
+  return raw
+    .map((item) => automationSafeOutputKey(item))
+    .filter(Boolean);
+}
+
+function buildAutomationAiSchemaOutput(context = {}, nodeData = {}) {
+  const rawSchema = context.schemaJson || nodeData.schemaJson || context.schema || nodeData.schema || '';
+  const rawFields = context.outputFields || nodeData.outputFields || context.fields || nodeData.fields || '';
+  const parsedSchema = automationParseMaybeJson(rawSchema, null);
+  let schemaJson = parsedSchema && typeof parsedSchema === 'object'
+    ? automationAiSchemaFromShape(parsedSchema)
+    : automationAiJsonSchemaFromFields(rawSchema);
+  if (!schemaJson) schemaJson = automationAiJsonSchemaFromFields(rawFields);
+  const requiredFields = automationAiSchemaRequiredFields(context.requiredFields || nodeData.requiredFields || schemaJson?.required || '');
+  if (schemaJson && requiredFields.length) {
+    schemaJson = { ...schemaJson, required: requiredFields };
+  }
+  const outputFields = trimAutomationText(rawFields)
+    || Object.keys(schemaJson?.properties || {}).join('\n');
+  const schemaText = schemaJson ? automationAiStringify(schemaJson) : '';
+  return {
+    result: schemaJson ? 'schema ready' : 'no schema',
+    schema: schemaJson,
+    schemaJson,
+    schemaText,
+    outputFields,
+    requiredFields,
+    responseFormat: 'json',
+    hasSchema: Boolean(schemaJson),
+  };
 }
 
 function automationAiStringify(value) {
@@ -2058,7 +2138,10 @@ function buildAutomationAiModuleRequest(context = {}, nodeData = {}) {
   const transformed = tools.includes('transform')
     ? automationAiApplyTextTransforms(sourceText, context.transform || nodeData.transform)
     : { text: sourceText, applied: [] };
-  const explicitContext = automationParseMaybeJson(context.context || nodeData.context, context.context || nodeData.context || null);
+  const explicitContext = automationParseMaybeJson(
+    context.context || nodeData.context || context.compactContext || context.compactData,
+    context.context || nodeData.context || context.compactContext || context.compactData || null,
+  );
   const contextSnapshot = tools.includes('context')
     ? automationAiCompactValue(explicitContext || {
       text: transformed.text || sourceText,
@@ -2089,8 +2172,9 @@ function buildAutomationAiModuleRequest(context = {}, nodeData = {}) {
       pendingText: context.pendingText,
     })
     : null;
+  const rawSchema = context.schemaJson || nodeData.schemaJson || context.schema || nodeData.schema;
   const schema = tools.includes('schema')
-    ? (automationParseMaybeJson(context.schema || nodeData.schema, null)
+    ? ((rawSchema && typeof rawSchema === 'object' ? rawSchema : automationParseMaybeJson(rawSchema, null))
       || automationAiJsonSchemaFromFields(context.outputFields || nodeData.outputFields || ''))
     : null;
   const task = trimAutomationText(context.task || nodeData.task || automationAiDefaultTask(mode));
@@ -2190,6 +2274,52 @@ function buildAutomationAiMemoryOutput(context = {}, nodeData = {}, pendingConte
     hasMemory: Boolean(selectedMemory),
     compactContext,
     transformedText: transformed.text,
+  };
+}
+
+function automationAiCompactOptions(context = {}, nodeData = {}) {
+  return {
+    maxDepth: context.maxDepth || nodeData.maxDepth,
+    maxKeys: context.maxKeys || nodeData.maxKeys,
+    maxItems: context.maxItems || nodeData.maxItems,
+    maxString: context.maxString || nodeData.maxString,
+  };
+}
+
+function buildAutomationAiTransformOutput(context = {}, nodeData = {}) {
+  const sourceText = trimAutomationText(context.text || context.message || context.caption || context.value || '');
+  const transform = trimAutomationText(context.transform || nodeData.transform || 'trim, normalize_whitespace');
+  const transformed = automationAiApplyTextTransforms(sourceText, transform);
+  const explicitContext = automationParseMaybeJson(context.context || nodeData.context, null);
+  const compactSource = explicitContext || context.compactData || context.responseJson || context.responseData || context.memorySummary || context.pendingContext || {
+    text: transformed.text,
+    chatId: context.chatId,
+    sender: context.sender,
+    senderDirectJid: context.senderDirectJid,
+    phone: context.phone,
+    isGroup: context.isGroup,
+    mediaType: context.mediaType,
+    type: context.type,
+    pendingData: context.pendingData,
+    pendingType: context.pendingType,
+    pendingRoute: context.pendingRoute,
+    pendingMissing: context.pendingMissing,
+    pendingText: context.pendingText,
+    memorySummary: context.memorySummary,
+    flowVariables: context.flowVariables,
+  };
+  const compactData = automationAiCompactValue(compactSource, automationAiCompactOptions(context, nodeData));
+  const compactText = automationAiStringify(compactData);
+  return {
+    result: transformed.text || sourceText ? 'transformed input' : 'no text',
+    text: transformed.text,
+    transformedText: transformed.text,
+    originalText: sourceText,
+    transformRules: transformed.applied,
+    compactContext: compactData,
+    compactData,
+    compactText,
+    hasText: Boolean(transformed.text || sourceText),
   };
 }
 
@@ -12467,6 +12597,27 @@ class SessionRuntime {
         { stage: 'produce_output', status: 'ok', detail: `produced ${Object.keys(memoryOutput).length} own field(s)` },
       ];
       return done(memoryOutput, true, memoryOutput.result, stages);
+    }
+
+    if (type === 'action_ai_transform') {
+      const transformOutput = buildAutomationAiTransformOutput(context, nodeData);
+      const stages = [
+        { stage: 'resolve_input', status: 'ok', detail: `${Object.keys(this.buildAutomationResolvedInputRows(node, context)).length} configured field(s); ${transformOutput.originalText.length} input char(s)` },
+        { stage: 'transform_text', status: 'ok', detail: transformOutput.transformRules.length ? `applied ${transformOutput.transformRules.join(', ')}` : 'no transform rules applied' },
+        { stage: 'compact_context', status: 'ok', detail: `${transformOutput.compactText.length} compact char(s)` },
+        { stage: 'produce_output', status: 'ok', detail: `produced ${Object.keys(transformOutput).length} own field(s)` },
+      ];
+      return done(transformOutput, true, transformOutput.result, stages);
+    }
+
+    if (type === 'action_ai_schema') {
+      const schemaOutput = buildAutomationAiSchemaOutput(context, nodeData);
+      const stages = [
+        { stage: 'resolve_input', status: 'ok', detail: `${Object.keys(this.buildAutomationResolvedInputRows(node, context)).length} configured field(s)` },
+        { stage: 'build_schema', status: schemaOutput.hasSchema ? 'ok' : 'skipped', detail: schemaOutput.hasSchema ? `${Object.keys(schemaOutput.schemaJson?.properties || {}).length} schema field(s)` : 'no schema fields configured' },
+        { stage: 'produce_output', status: 'ok', detail: `produced ${Object.keys(schemaOutput).length} own field(s)` },
+      ];
+      return done(schemaOutput, true, schemaOutput.result, stages);
     }
 
     if (AUTOMATION_AI_GENERATE_ACTIONS.has(type)) {
