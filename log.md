@@ -26,6 +26,7 @@
 - added Flow Builder controls to push sample events and source-specific sync snapshots into the app automation event intake
 - added `/api/automation/nodes` metadata and expanded the WordPress Flow Builder to save either Send Message or Call API action flows
 - added WordPress settings diagnostics for API authentication, default session visibility, and automation node availability
+- added a capped WordPress-side delivery history for contact submissions, event dispatches, and manual sample/sync pushes
 - validation:
   - `node --check api/whatsapp/runtime.js`
   - `node --check automation/app-automation.js`
@@ -44,6 +45,7 @@
 - hardened AI response JSON parsing for common provider drift such as fenced output, prose wrappers, trailing commas, unquoted keys, and simple single-quoted strings
 - normalized provider-shaped AI JSON envelopes, aliases, array responses, missing-field shapes, and pending data merge before domain-specific bot repairs run
 - made AI provider response extraction tolerate OpenAI-style choices, Cloudflare-style `result.response`, direct `output_text`, Responses-style output arrays, and content-part arrays
+- wrapped JSON-mode plain-text provider replies into a fallback `responseJson.reply` envelope so downstream bot reply paths stay usable even when a model ignores JSON formatting
 - exposed prompt budget and compacting controls on AI Generate, AI Module, and the legacy AI node definitions
 - validation:
   - `node --check api/whatsapp/runtime.js`
@@ -14961,6 +14963,8 @@ Result:
 - changed [api/ui/app-shell.js](/e:/Projects/whatsapi/api/ui/app-shell.js) so `/` renders a public WhatsApi sales landing page, while tokenized root links still open the app shell and `/app` remains the dashboard route
 - added [dashboard/landing.html](/e:/Projects/whatsapi/dashboard/landing.html), [public/landing.css](/e:/Projects/whatsapi/public/landing.css), and [public/landing.js](/e:/Projects/whatsapi/public/landing.js) with a professional package-sales page covering promotions, feature matrix, automation workflow, WordPress integration, launch package pricing, FAQ, and purchase-request interaction
 - added landing-page SEO/social metadata, software JSON-LD, an included-in-license comparison table, and a generated purchase brief that buyers can copy after choosing a package
+- mapped the landing menu to real app surfaces with App, Package, Logic, Status, Buy, and Docs links, added an app/package/logic/status map section, and linked the app rail back to the landing page
+- changed the automation builder back link from `/` to `/app` now that `/` is the sales landing page
 - updated [public/manifest.json](/e:/Projects/whatsapi/public/manifest.json) and [README.md](/e:/Projects/whatsapi/README.md) so installed shortcuts and setup docs point dashboard users to `/app`
 - validation:
   - `node --check api/ui/app-shell.js`
@@ -14968,6 +14972,7 @@ Result:
   - `npm run server:restart`
   - Playwright live render checks for `http://localhost:3000/`, `/app`, and `/?invite=test-token`
   - Playwright desktop and mobile screenshots for the landing page, including pricing CTA, package selection, included-license cards, purchase-request form, copyable purchase brief, and mobile menu interactions
+  - Playwright route-map checks for landing menu App/Package/Logic/Status/Buy/Docs links, `/app` dashboard render, `/automation` dashboard return link, and app-rail landing shortcut
   - `npm test`
 
 ## 2026-05-11 - Stale connecting session recovery

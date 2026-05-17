@@ -1062,6 +1062,20 @@ function automationNormalizeAiResponseEnvelope(responseJson = null, context = {}
   return response;
 }
 
+function automationPlainTextAiFallbackResponse(aiText = '', context = {}) {
+  const reply = trimAutomationText(aiText);
+  if (!reply) return null;
+  const pendingType = trimAutomationText(context.pendingType || context.pendingContext?.type || context.pendingContext?.responseJson?.type);
+  return {
+    route: pendingType ? 'ask_followup' : 'general_reply',
+    type: pendingType || 'general_reply',
+    data: {},
+    missing: { fields: [], count: 0 },
+    reply,
+    aiJsonFallback: true,
+  };
+}
+
 function normalizeAutomationBloodGroup(value = '') {
   const text = trimAutomationText(value)
     .replace(/\+\s*ve\b/ig, '+')
@@ -11425,6 +11439,10 @@ class SessionRuntime {
     return automationAiTextFromProviderResponse(data);
   }
 
+  buildAutomationPlainTextAiFallback(aiText = '', context = {}) {
+    return automationPlainTextAiFallbackResponse(aiText, context);
+  }
+
   getAutomationAiConfig(context = {}) {
     const provider = normalizeAutomationAiProvider(context.aiProvider || context.provider || 'openai');
     const providerConfig = AUTOMATION_AI_PROVIDER_CONFIG[provider] || AUTOMATION_AI_PROVIDER_CONFIG.openai;
@@ -13121,7 +13139,12 @@ class SessionRuntime {
         aiStages.push({ stage: 'ai_response', status: 'error', detail: error.message });
         return done({ error: error.message }, false, `AI error: ${error.message}`, aiStages);
       }
-      const responseJson = this.normalizeAutomationAiResponseJson(parseAutomationJson(aiText, null), context);
+      const parsedAiJson = parseAutomationJson(aiText, null);
+      const usedPlainTextJsonFallback = !parsedAiJson && aiConfig.responseFormat === 'json' && !!trimAutomationText(aiText);
+      const responseJson = this.normalizeAutomationAiResponseJson(
+        parsedAiJson || (usedPlainTextJsonFallback ? automationPlainTextAiFallbackResponse(aiText, context) : null),
+        context,
+      );
       const responseData = responseJson?.data ?? responseJson?.results ?? responseJson?.items ?? (Array.isArray(responseJson) ? responseJson : null);
       const responseFirst = Array.isArray(responseData) ? responseData[0] : responseData;
       const aiType = trimAutomationText(
@@ -13138,7 +13161,7 @@ class SessionRuntime {
       aiStages.push({
         stage: 'parse_response',
         status: 'ok',
-        detail: responseJson ? `parsed JSON${aiType ? `; aiType=${aiType}` : ''}${Object.keys(genericOutputs).length ? `; ${Object.keys(genericOutputs).length} dynamic field(s)` : ''}` : 'response was plain text',
+        detail: responseJson ? `${usedPlainTextJsonFallback ? 'wrapped plain text as fallback JSON' : 'parsed JSON'}${aiType ? `; aiType=${aiType}` : ''}${Object.keys(genericOutputs).length ? `; ${Object.keys(genericOutputs).length} dynamic field(s)` : ''}` : 'response was plain text',
       });
       aiStages.push({ stage: 'produce_output', status: 'ok', detail: `produced ${responseJson ? 'text and parsed JSON fields' : 'text output'}` });
       return done({

@@ -1227,6 +1227,30 @@ function createUiPurgeFixtureDb() {
     });
   });
 
+  await runTest('automation AI wraps JSON-mode plain text as reply fallback', async () => {
+    await withRuntime(async (runtime) => {
+      const fallback = runtime.normalizeAutomationAiResponseJson(
+        runtime.buildAutomationPlainTextAiFallback('Please share your membership batch.', {}),
+        { text: 'Need membership help' },
+      );
+      assert.strictEqual(fallback.route, 'organisation_service');
+      assert.strictEqual(fallback.type, 'membership_help');
+      assert.strictEqual(fallback.reply, 'Please share your membership batch.');
+      assert.strictEqual(fallback.aiJsonFallback, true);
+      assert.deepStrictEqual(fallback.missing, { fields: [], count: 0 });
+
+      const pendingFallback = runtime.normalizeAutomationAiResponseJson(
+        runtime.buildAutomationPlainTextAiFallback('Please share the location.', { pendingType: 'blood_request' }),
+        { text: 'Need O+ blood', pendingType: 'blood_request', pendingData: { bloodGroup: 'O Positive' } },
+      );
+      assert.strictEqual(pendingFallback.route, 'ask_followup');
+      assert.strictEqual(pendingFallback.type, 'blood_request');
+      assert.strictEqual(pendingFallback.aiJsonFallback, true);
+      assert.strictEqual(pendingFallback.data.bloodGroup, 'O Positive');
+      assert.match(pendingFallback.reply, /location/i);
+    });
+  });
+
   await runTest('automation AI module validation accepts structured task instead of prompt', async () => {
     const definition = automationRoutes._test.normalizeFlowDefinition({
       nodes: [
