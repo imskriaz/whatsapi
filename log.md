@@ -20,10 +20,12 @@
 - added a structured `AI Module` automation node that builds AI requests from internal tools for context, auto-compaction, memory, transformation, and schema instead of requiring a large hand-written prompt
 - allowed existing AI Generate nodes to omit `prompt` when structured module fields such as task, schema, memory, transform, tools, or upstream text are provided
 - exposed AI module run details (`aiModule`, `aiTools`, `compactContext`, `memorySummary`, `transformedText`, `promptChars`) to flow outputs and saved run traces
+- added `Try AI / Preview` dry-run support for AI Module and promptless AI Generate, so flow tests can inspect the compacted AI request without an API key or provider call
 - validation:
   - `node --check api/whatsapp/runtime.js`
   - `node --check automation/routes.js`
   - `node --check automation/app-automation.js`
+  - `node --check automation/nodes/registry.js`
   - `node --check automation/nodes/action_ai_module.js`
   - `node --check test/automation.test.js`
   - `npm test`
