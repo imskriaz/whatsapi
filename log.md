@@ -25,6 +25,7 @@
 - added a WordPress-side Flow Builder screen that saves simple WordPress/BuddyPress/WooCommerce trigger flows into the app via `/api/automation/flows`, so they appear in the main Automation screen
 - added Flow Builder controls to push sample events and source-specific sync snapshots into the app automation event intake
 - added `/api/automation/nodes` metadata and expanded the WordPress Flow Builder to save either Send Message or Call API action flows
+- added WordPress settings diagnostics for API authentication, default session visibility, and automation node availability
 - validation:
   - `node --check api/whatsapp/runtime.js`
   - `node --check automation/app-automation.js`
@@ -42,6 +43,7 @@
 - optimized AI Module prompts with minified tool payloads, context/memory character budgets, token estimates, and stricter provider-neutral JSON contracts for reliable LLM output
 - hardened AI response JSON parsing for common provider drift such as fenced output, prose wrappers, trailing commas, unquoted keys, and simple single-quoted strings
 - normalized provider-shaped AI JSON envelopes, aliases, array responses, missing-field shapes, and pending data merge before domain-specific bot repairs run
+- made AI provider response extraction tolerate OpenAI-style choices, Cloudflare-style `result.response`, direct `output_text`, Responses-style output arrays, and content-part arrays
 - exposed prompt budget and compacting controls on AI Generate, AI Module, and the legacy AI node definitions
 - validation:
   - `node --check api/whatsapp/runtime.js`

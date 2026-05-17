@@ -1208,6 +1208,25 @@ function createUiPurgeFixtureDb() {
     });
   });
 
+  await runTest('automation AI provider response extraction handles common LLM shapes', async () => {
+    await withRuntime(async (runtime) => {
+      assert.strictEqual(runtime.extractAutomationAiProviderText({
+        choices: [{ message: { content: '{"route":"general_reply"}' } }],
+      }), '{"route":"general_reply"}');
+      assert.strictEqual(runtime.extractAutomationAiProviderText({
+        result: { response: '{"route":"cloudflare"}' },
+      }), '{"route":"cloudflare"}');
+      assert.strictEqual(runtime.extractAutomationAiProviderText({
+        output_text: '{"route":"responses"}',
+      }), '{"route":"responses"}');
+      assert.strictEqual(runtime.extractAutomationAiProviderText({
+        output: [
+          { content: [{ type: 'output_text', text: '{"route":"parts"}' }] },
+        ],
+      }), '{"route":"parts"}');
+    });
+  });
+
   await runTest('automation AI module validation accepts structured task instead of prompt', async () => {
     const definition = automationRoutes._test.normalizeFlowDefinition({
       nodes: [

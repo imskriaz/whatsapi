@@ -1917,6 +1917,69 @@ function normalizeAutomationAiProvider(value) {
   return AUTOMATION_AI_PROVIDER_CONFIG[provider] ? provider : 'openai';
 }
 
+function automationAiTextFromContentParts(value) {
+  if (typeof value === 'string') return trimAutomationText(value);
+  if (!Array.isArray(value)) return '';
+  return value
+    .map((part) => {
+      if (typeof part === 'string') return part;
+      if (!part || typeof part !== 'object') return '';
+      return part.text
+        || part.output_text
+        || part.content
+        || part?.text?.value
+        || part?.message?.content
+        || '';
+    })
+    .map((part) => trimAutomationText(part))
+    .filter(Boolean)
+    .join('\n');
+}
+
+function automationAiTextFromProviderResponse(data = null) {
+  if (typeof data === 'string') return trimAutomationText(data);
+  if (!data || typeof data !== 'object') return '';
+  const firstChoice = Array.isArray(data.choices) ? data.choices[0] : null;
+  const choiceText = automationAiTextFromContentParts(firstChoice?.message?.content)
+    || automationAiTextFromContentParts(firstChoice?.delta?.content)
+    || automationAiTextFromContentParts(firstChoice?.text)
+    || automationAiTextFromContentParts(firstChoice?.content);
+  if (choiceText) return choiceText;
+  const result = data.result && typeof data.result === 'object' ? data.result : null;
+  const resultChoice = Array.isArray(result?.choices) ? result.choices[0] : null;
+  const resultText = automationAiTextFromContentParts(resultChoice?.message?.content)
+    || automationAiTextFromContentParts(result?.response)
+    || automationAiTextFromContentParts(result?.output_text)
+    || automationAiTextFromContentParts(result?.text)
+    || automationAiTextFromContentParts(result?.content);
+  if (resultText) return resultText;
+  const directText = automationAiTextFromContentParts(data.response)
+    || automationAiTextFromContentParts(data.output_text)
+    || automationAiTextFromContentParts(data.text)
+    || automationAiTextFromContentParts(data.content)
+    || automationAiTextFromContentParts(data.message?.content);
+  if (directText) return directText;
+  if (Array.isArray(data.output)) {
+    const outputText = data.output
+      .map((item) => automationAiTextFromContentParts(item?.content || item?.text || item?.output_text))
+      .filter(Boolean)
+      .join('\n');
+    if (outputText) return outputText;
+  }
+  return '';
+}
+
+function automationAiProviderErrorMessage(data = null, fallback = 'AI request failed') {
+  if (!data || typeof data !== 'object') return fallback;
+  return trimAutomationText(
+    data?.error?.message
+    || data?.errors?.[0]?.message
+    || data?.result?.error
+    || data?.message
+    || fallback,
+  );
+}
+
 function maskAutomationSecretValue(key, value) {
   if (!/api[_-]?key|token|secret|password/i.test(String(key || ''))) return value;
   const text = trimAutomationText(value);
@@ -2650,9 +2713,12 @@ async function runAutomationAiText({ provider = 'openai', apiKey, accountId = ''
         ...(responseJson && providerId !== 'cloudflare' ? { response_format: { type: 'json_object' } } : {}),
       }),
     });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data?.error?.message || `${providerConfig.label} request failed with ${response.status}`);
-    return trimAutomationText(data?.choices?.[0]?.message?.content || '');
+    const responseText = await response.text().catch(() => '');
+    const data = parseAutomationJson(responseText, null);
+    if (!response.ok) {
+      throw new Error(automationAiProviderErrorMessage(data, `${providerConfig.label} request failed with ${response.status}`));
+    }
+    return automationAiTextFromProviderResponse(data || responseText);
   } catch (error) {
     if (error?.name === 'AbortError') throw new Error(`${providerConfig.label} request timed out after ${AUTOMATION_AI_TIMEOUT_MS}ms`);
     throw error;
@@ -11353,6 +11419,10 @@ class SessionRuntime {
 
   parseAutomationAiResponseText(value, fallback = null) {
     return parseAutomationJson(value, fallback);
+  }
+
+  extractAutomationAiProviderText(data = null) {
+    return automationAiTextFromProviderResponse(data);
   }
 
   getAutomationAiConfig(context = {}) {
