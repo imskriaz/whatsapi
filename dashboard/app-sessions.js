@@ -98,7 +98,7 @@ function setQrOnboardingState(stage = 'loading_qr', { sessionId = '', detail = '
       note: 'You do not need to reload the page. The QR code will appear automatically as soon as WhatsApp returns it.',
       statusTitle: 'Waiting for QR code',
       statusDetail: detail || 'Requesting the latest QR code for your phone link.',
-      statusMeta: meta || (sessionLabel ? `Session: ${sessionLabel}` : 'A dedicated startup session is being prepared.'),
+      statusMeta: meta || (sessionLabel || 'A dedicated startup session is being prepared.'),
     },
     qr_ready: {
       pill: 'Phone link',
@@ -107,7 +107,7 @@ function setQrOnboardingState(stage = 'loading_qr', { sessionId = '', detail = '
       note: 'After the scan completes, WhatsApi will switch straight into your session and start syncing the first chat data.',
       statusTitle: 'QR code ready',
       statusDetail: detail || 'Scan this code from Linked Devices in WhatsApp.',
-      statusMeta: meta || (sessionLabel ? `Session: ${sessionLabel}` : 'This QR stays valid until WhatsApp rotates it.'),
+      statusMeta: meta || (sessionLabel || 'This QR stays valid until WhatsApp rotates it.'),
     },
     pairing: {
       pill: 'Phone number link',
@@ -116,7 +116,7 @@ function setQrOnboardingState(stage = 'loading_qr', { sessionId = '', detail = '
       note: 'Request the pairing code below, then enter it from WhatsApp on your phone under Linked Devices.',
       statusTitle: 'Phone number pairing',
       statusDetail: detail || 'Waiting for your phone number to request an 8-digit code.',
-      statusMeta: meta || (sessionLabel ? `Session: ${sessionLabel}` : 'The pairing code is generated on demand.'),
+      statusMeta: meta || (sessionLabel || 'The pairing code is generated on demand.'),
     },
     error: {
       pill: 'Needs attention',
@@ -1448,7 +1448,10 @@ function openEditSessionOverlay(session) {
 
   const header = document.createElement('div');
   header.style.cssText = 'padding:16px 20px;border-bottom:1px solid var(--bg-3);display:flex;align-items:center;justify-content:space-between;flex-shrink:0';
-  header.innerHTML = `<span style="font-size:16px;font-weight:600;color:var(--text-1)">Session: ${getSessionDisplayName(session)}</span>`;
+  const headerLabel = typeof getSessionPhoneFirstLabel === 'function'
+    ? (getSessionPhoneFirstLabel(session) || getSessionDisplayName(session))
+    : getSessionDisplayName(session);
+  header.innerHTML = `<span style="font-size:16px;font-weight:600;color:var(--text-1)">${escapeHtml(headerLabel)}</span>`;
   const closeBtn = document.createElement('button');
   closeBtn.type = 'button';
   closeBtn.innerHTML = '<i class="bi bi-x-lg"></i>';

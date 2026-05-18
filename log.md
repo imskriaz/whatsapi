@@ -1,5 +1,15 @@
 # WhatsApi Rewrite Log
 
+## 2026-05-18 - Phone-first session display cleanup
+
+- removed remaining `Session:` prefixes from dashboard session UI surfaces that already have a phone-first label, including QR onboarding status, session edit header, and webhook manager
+- cache-busted the changed dashboard auth and session assets
+- validation:
+  - `node --check dashboard/app-sessions.js`
+  - `node --check dashboard/app-auth.js`
+  - `rg -n "Session:|Session ID|session id|session ID|Session Id" dashboard automation public --glob "*.js" --glob "*.html"` (only a code comment remains)
+  - `npm test`
+
 ## 2026-05-17 - Automation and API session switcher positioning
 
 - changed the standalone Automation header session phone/id label into a clickable switcher that opens a compact session menu and reloads the builder for the selected session
