@@ -153,6 +153,11 @@ module.exports = function registerSessionRoutes(router, deps) {
   router.get('/sessions/:sessionId/qr', (req, res) => {
     const sessionInfo = getSessionInfoOrDeny(req, res);
     if (!sessionInfo) return;
+    // A QR data URL is single-use/short-lived. Prevent browser or proxy
+    // caches from replaying an expired image between Baileys rotations.
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, private');
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
     const qrState = manager.getSessionQR(req.params.sessionId);
 
     res.json({ success: true, message: 'QR state retrieved', data: qrState });

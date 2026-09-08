@@ -727,7 +727,13 @@ async function fetchAndDisplayQr(sessionId, { fromPoll = false } = {}) {
           nextSequence < (_qrRenderMeta.sequence || 0) ||
           (nextSequence === (_qrRenderMeta.sequence || 0) && nextUpdatedAt < (_qrRenderMeta.updatedAt || 0))
         );
-      if (isStaleQr) return;
+      if (isStaleQr) {
+        // Keep polling while the currently rendered QR is still the newest
+        // value. Baileys rotates QR refs in the background; stopping here
+        // would leave an expired image on screen forever.
+        _scheduleQrPoll(sessionId);
+        return;
+      }
       clearTimeout(_qrPollTimer);
       _qrPollTimer = null;
       _qrPollAttempt = 0;
@@ -745,6 +751,9 @@ async function fetchAndDisplayQr(sessionId, { fromPoll = false } = {}) {
         detail: fromPoll || nextSequence > 1 ? 'Scan the latest QR code shown on this screen.' : 'Scan this QR code from Linked Devices in WhatsApp.',
         meta: nextSequence > 1 ? `QR refreshed ${nextSequence} times for this session.` : '',
       });
+      // Keep the screen subscribed to QR rotations instead of freezing on
+      // the first data URL that was rendered.
+      _scheduleQrPoll(sessionId);
     } catch {
       if (_qrScreenSessionId !== sessionId) return;
       box.innerHTML = '<div class="qr-code-loading">Failed to load QR code</div>';

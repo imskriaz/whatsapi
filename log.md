@@ -1,5 +1,14 @@
 # WhatsApi Rewrite Log
 
+## 2026-09-08 - Baileys 7.0.0-rc14 upgrade and QR onboarding fix
+
+- pinned `@whiskeysockets/baileys` to `7.0.0-rc14`
+- updated the privacy-token runtime action to Baileys rc14's `issuePrivacyTokens` API
+- fixed fresh-session onboarding: do not request full-history sync until auth exists, so rc14 emits the QR before history initialization
+- fixed stale QR rendering: the dashboard now keeps polling after the first QR image, renders newer `qrSequence` values, and the QR endpoint sends explicit no-store headers
+- validation: Baileys export check, `npm ls @whiskeysockets/baileys`, syntax checks, `npm test` (all 80 tests), live login (HTTP 200), live session connect, live QR retrieval (`qr_ready`, data URL present), and QR response cache-header check
+- full WhatsApp pair/send/receive regression remains pending until a phone scans the active QR
+
 ## 2026-05-18 - Phone-first session display cleanup
 
 - removed remaining `Session:` prefixes from dashboard session UI surfaces that already have a phone-first label, including QR onboarding status, session edit header, and webhook manager

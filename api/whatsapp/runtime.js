@@ -8531,7 +8531,11 @@ class SessionRuntime {
 
       const { state, saveCreds } = await useMultiFileAuthState(this.authDir);
       const version = await getCachedBaileysVersion();
-      const shouldSyncFullHistory = this.shouldRequestFullHistorySync();
+      // A new, unpaired device must complete the QR/link handshake before
+      // requesting history. Baileys rc14 closes a fresh full-history socket
+      // before emitting `qr`; retain full-history sync for authenticated
+      // reconnects only.
+      const shouldSyncFullHistory = this.hasStoredAuth() && this.shouldRequestFullHistorySync();
       const browser = this.getBaileysBrowserConfig(shouldSyncFullHistory);
 
       const socket = makeWASocket({
@@ -9911,11 +9915,11 @@ class SessionRuntime {
 
   async getPrivacyTokens(jids) {
     const socket = this.assertConnected();
-    if (typeof socket.getPrivacyTokens !== 'function') {
-      throw new Error('Privacy token lookup is not available yet');
-    }
     const normalizedJids = [...new Set((Array.isArray(jids) ? jids : []).map((value) => normalizeJid(value)).filter(Boolean))];
-    return socket.getPrivacyTokens(normalizedJids);
+    if (typeof socket.issuePrivacyTokens === 'function') {
+      return socket.issuePrivacyTokens(normalizedJids);
+    }
+    throw new Error('Privacy token lookup is not available yet');
   }
 
   async assertSessions(jids, force = false) {
