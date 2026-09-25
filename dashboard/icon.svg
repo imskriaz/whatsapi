@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0a5c47"/>
+      <stop offset="100%" stop-color="#00a884"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#06cf9c"/>
+      <stop offset="100%" stop-color="#00a884"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background rounded square -->
+  <rect width="512" height="512" rx="108" fill="url(#bg)"/>
+
+  <!-- Chat bubble body -->
+  <path d="M256 112 C168 112 98 172 98 246 C98 289 122 328 160 354 L148 412 L210 382 C225 386 240 388 256 388 C344 388 414 328 414 246 C414 172 344 112 256 112Z" fill="white" opacity="0.95"/>
+
+  <!-- API lightning bolt / signal waves inside bubble -->
+  <!-- Three signal arcs to suggest "API / connectivity" -->
+  <g transform="translate(256, 250)">
+    <!-- Left arc -->
+    <path d="M-80,-40 A90,90 0 0,0 -80,40" fill="none" stroke="url(#glow)" stroke-width="18" stroke-linecap="round" opacity="0.9"/>
+    <!-- Right arc -->
+    <path d="M80,-40 A90,90 0 0,1 80,40" fill="none" stroke="url(#glow)" stroke-width="18" stroke-linecap="round" opacity="0.9"/>
+    <!-- Center dot -->
+    <circle cx="0" cy="0" r="18" fill="url(#glow)"/>
+    <!-- Center short left -->
+    <path d="M-36,-20 A40,40 0 0,0 -36,20" fill="none" stroke="url(#glow)" stroke-width="16" stroke-linecap="round"/>
+    <!-- Center short right -->
+    <path d="M36,-20 A40,40 0 0,1 36,20" fill="none" stroke="url(#glow)" stroke-width="16" stroke-linecap="round"/>
+  </g>
+</svg>

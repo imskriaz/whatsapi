@@ -1,0 +1,4 @@
+// Automation node definition: trigger_message_upsert
+(function registertrigger_message_upsertNode() {
+  window.registerAutomationNode('trigger_message_upsert', { label: 'Message Upsert',              color: '#14b8a6', category: 'trigger',   description: 'Raw Baileys messages.upsert event for any incoming, sent, history, or append message', outputs: ['text','chatId','sender','senderDirectJid','phone','messageId','timestamp','isGroup','fromMe','mediaType','type','caption','recipientJids','mentionedJids','upsertType','requestId','group','groupSettings','groupSubject','groupDescription','groupParticipantCount','groupProfilePicture','community','communityId','communityJid','communitySettings','communitySubject','communityDescription','communityLinkedGroupCount','communityProfilePicture','rawMessage'], inputs: [] });
+})();

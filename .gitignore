@@ -1,0 +1,46 @@
+# Dependencies
+node_modules/
+
+# Local test/runtime workspace
+.test-runtime/
+
+# Environment / secrets
+.env
+.env.local
+.env.*.local
+
+# Runtime data (databases, session auth, push keys, avatars)
+data/
+public/media/
+temp/
+
+# Logs
+*.log
+logs/
+
+# Test and coverage output
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+
+# Local database and SQLite sidecars
+*.sqlite
+*.sqlite3
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+
+# Package-manager debug logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*.bak
+*~

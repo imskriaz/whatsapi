@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WhatsApi — Admin</title>
+    <meta name="description" content="WhatsApi admin: platform dashboard, team and roles, instance fleet health, storage, billing, API keys, webhooks and the WordPress plugin." />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" type="image/svg+xml" href="/app/icon.svg" />
+    <link rel="apple-touch-icon" href="/app/icon-192.png" />
+    <meta name="theme-color" content="#7c5cfc" />
+    <link rel="stylesheet" href="/saas/saas.css?v=20260923-v40" />
+  </head>
+  <body class="saas-booting">
+    <!-- ══════════ Login gate — split: product story (left) + form (right) ══════════ -->
+    <div class="login-veil" id="loginVeil" hidden>
+      <div class="login-split">
+        <section class="login-hero" aria-hidden="true">
+          <div class="lh-top">
+            <span class="lh-mark">
+              <svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3Zm-1 13.4l6-6L15.6 8 11 12.6 8.4 10 7 11.4l4 4Z"/></svg>
+            </span>
+            <span class="lh-name">WhatsApi <em>Admin</em></span>
+          </div>
+          <div class="lh-body">
+            <h2>Operate the<br />whole platform.</h2>
+            <p>The operator panel behind the console — people and roles, instance fleet health, storage, billing and the developer surface in one place.</p>
+            <ul class="lh-points">
+              <li>
+                <span class="lh-p-ico"><svg viewBox="0 0 24 24"><path d="M16 11a4 4 0 1 0-8 0 4 4 0 0 0 8 0Zm-4 6c-3.3 0-6 1.3-6 3v2h12v-2c0-1.7-2.7-3-6-3Z"/></svg></span>
+                <span><b>Team &amp; roles</b> — invite, grant capabilities, audit</span>
+              </li>
+              <li>
+                <span class="lh-p-ico"><svg viewBox="0 0 24 24"><path d="M4 4h16v4H4V4Zm0 6h16v4H4v-4Zm0 6h16v4H4v-4Z"/></svg></span>
+                <span><b>Platform health</b> — fleet status, storage, backups</span>
+              </li>
+              <li>
+                <span class="lh-p-ico"><svg viewBox="0 0 24 24"><path d="M7 8V6a5 5 0 0 1 10 0v2h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h1Zm2 0h6V6a3 3 0 0 0-6 0v2Z"/></svg></span>
+                <span><b>Developer surface</b> — API keys, webhooks, plugin</span>
+              </li>
+            </ul>
+          </div>
+          <p class="lh-meta">Operator access · role-gated views · every action logged</p>
+        </section>
+
+        <section class="login-panel">
+          <div class="login-card" role="main" aria-label="Sign in to WhatsApi Admin">
+            <div class="login-brand">
+              <span class="login-logo login-logo-admin" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3Zm-1 13.4l6-6L15.6 8 11 12.6 8.4 10 7 11.4l4 4Z"/></svg>
+              </span>
+              <div>
+                <h1>WhatsApi <span>Admin</span></h1>
+                <p>Operator sign-in — platform, team, plugin and health.</p>
+              </div>
+            </div>
+            <form id="loginForm" novalidate>
+              <label class="field">
+                <span>Email or phone</span>
+                <input type="text" id="loginUser" name="login" autocomplete="username" inputmode="email" spellcheck="false" placeholder="admin@company.com" required />
+              </label>
+              <label class="field">
+                <span>Password</span>
+                <input type="password" id="loginPass" name="password" autocomplete="current-password" placeholder="••••••••" required />
+              </label>
+              <label class="field login-totp-field" id="loginTotpField" hidden>
+                <span>Authenticator code</span>
+                <input type="text" id="loginTotp" name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,8}" maxlength="8" spellcheck="false" placeholder="123456" aria-describedby="loginTotpHint" />
+                <small class="field-hint" id="loginTotpHint">Enter the 6-digit code from your authenticator app.</small>
+              </label>
+              <div class="login-error" id="loginError" role="alert" aria-live="assertive" hidden></div>
+              <button type="submit" class="btn btn-primary btn-block" id="loginSubmit">Sign in</button>
+            </form>
+            <p class="login-foot">
+              <a href="/app">← Back to console</a>
+              <a href="/">Back to site</a>
+            </p>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ══════════ App shell V10 "Horizon": floating island sidebar + topbar + status dock ══════════ -->
+    <div class="shell" id="shell" hidden>
+      <div class="shell-body">
+        <aside class="sidebar" id="sidebar" aria-label="Admin navigation">
+          <div class="side-brand">
+            <a class="brand" href="/" aria-label="WhatsApi home">
+              <span class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3Zm-1 13.4l6-6L15.6 8 11 12.6 8.4 10 7 11.4l4 4Z"/></svg>
+              </span>
+              <span class="brand-text">
+                <span class="brand-name">WhatsApi</span>
+                <span class="brand-tag" id="brandTag">Admin</span>
+              </span>
+            </a>
+            <button class="side-collapse" id="sidebarCollapse" type="button" title="Collapse sidebar" aria-label="Collapse sidebar">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3 12 9l-2.7-2.7-1.4 1.4L12 11.8l4.1-4.1-1.4-1.4Zm0 11.4-1.4 1.4-4.1-4.1 1.4-1.4L12 15.6l2.7 2.1Z"/></svg>
+            </button>
+          </div>
+
+          <div class="side-quick">
+            <!-- Workspace switch (Console ⇄ Admin) — built by JS for admins -->
+            <div class="mode-switch" id="sideMode" hidden></div>
+            <button class="omni" id="topbarSearch" type="button" title="Search (Ctrl+K)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 1 0 4.24 12.56l4.1 4.1 1.42-1.42-4.1-4.1A7 7 0 0 0 10 3Zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z"/></svg>
+              <span>Search anything…</span>
+              <kbd>Ctrl K</kbd>
+            </button>
+          </div>
+
+          <nav class="side-nav" id="sideNav" aria-label="Workspace views"><!-- built by JS --></nav>
+
+          <!-- Status dock — live connection, real workspace counts, quick links -->
+          <div class="side-dock">
+            <div class="dock-status">
+              <span class="dock-live" id="dockLive"><i class="dock-dot"></i><span id="dockLiveTxt">Connecting…</span></span>
+              <span class="dock-ver mono" id="dockVer">v1.3.0</span>
+            </div>
+            <div class="dock-stats">
+              <span class="dock-stat"><b id="dockInstances">–</b><span>instances</span></span>
+              <span class="dock-sep" aria-hidden="true"></span>
+              <span class="dock-stat"><b id="dockContacts">–</b><span>contacts</span></span>
+            </div>
+            <div class="dock-links">
+              <a class="dock-link" href="/api-docs" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6H2v14a2 2 0 0 0 2 2h14v-2H4V6Zm16-4H8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2Zm0 14H8V4h12v12Z"/></svg>
+                <span>API docs</span>
+              </a>
+              <a class="dock-link" href="/app">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 1 0 4.24 12.56l4.1 4.1 1.42-1.42-4.1-4.1A7 7 0 0 0 10 3Zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z"/></svg>
+                <span>Console</span>
+              </a>
+            </div>
+          </div>
+        </aside>
+
+        <main class="content-col">
+          <!-- Topbar — breadcrumb + quick actions + account (replaces the old mobile-only bar) -->
+          <header class="topbar">
+            <button class="icon-btn tb-menu" id="mobileMenu" type="button" aria-label="Open navigation" aria-expanded="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3V6Zm0 5h18v2H3v-2Zm0 5h18v2H3v-2Z"/></svg>
+            </button>
+            <div class="tb-crumb" aria-hidden="true">
+              <span class="tb-space" id="tbSpace">Admin</span>
+              <svg class="tb-chev" viewBox="0 0 24 24"><path d="M9.3 6.3 7.9 7.7 12.2 12l-4.3 4.3 1.4 1.4L15 12 9.3 6.3Z"/></svg>
+              <b class="tb-view" id="tbView">Dashboard</b>
+            </div>
+            <div class="tb-right">
+              <button class="icon-btn" id="mobileSearchBtn" type="button" title="Search (Ctrl+K)" aria-label="Search">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 1 0 4.24 12.56l4.1 4.1 1.42-1.42-4.1-4.1A7 7 0 0 0 10 3Zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z"/></svg>
+              </button>
+              <button class="icon-btn" id="themeQuick" type="button" title="Switch theme" aria-label="Switch theme">
+                <svg class="tq-sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0-5v3m0 14v3M4.2 4.2l2.1 2.1m11.4 11.4 2.1 2.1M2 12h3m14 0h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+                <svg class="tq-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.3 2a9.9 9.9 0 0 0-2.6.4 10 10 0 0 1 0 19.2A10 10 0 1 0 12.3 2Z"/></svg>
+              </button>
+              <button class="user-chip tb-user" id="userChip" type="button" aria-expanded="false" aria-label="Account &amp; settings">
+                <span class="user-avatar" id="userAvatar">?</span>
+                <span class="notif-dot" id="notifDot" hidden aria-label="Unread notifications"></span>
+                <span class="user-meta">
+                  <span class="user-name" id="userName">…</span>
+                  <span class="user-role" id="userRole">…</span>
+                </span>
+                <svg viewBox="0 0 24 24" class="chev" aria-hidden="true"><path d="M7 10l5 5 5-5H7Z"/></svg>
+              </button>
+            </div>
+          </header>
+          <div class="content" id="content" tabindex="-1"><!-- view roots built by JS --></div>
+        </main>
+      </div>
+    </div>
+
+    <!-- ══════════ Overlays ══════════ -->
+    <div class="modal-veil" id="modalVeil" hidden>
+      <div class="modal" id="modalBox" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <header class="modal-head">
+          <h2 id="modalTitle">—</h2>
+          <div class="modal-head-actions" id="modalHeadActions"></div>
+          <button class="icon-btn modal-close" id="modalClose" type="button" aria-label="Close dialog (Esc)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 5 5 6.2 10.8 12 5 17.8 6.2 19 12 13.2 17.8 19 19 17.8 13.2 12 19 6.2 17.8 5 12 10.8 6.2 5Z"/></svg>
+          </button>
+        </header>
+        <div class="modal-body" id="modalBody"></div>
+        <footer class="modal-foot" id="modalFoot" hidden></footer>
+      </div>
+    </div>
+
+    <div class="pop-layer" id="popLayer" hidden></div>
+    <div class="toast-layer" id="toastLayer" aria-live="polite"></div>
+
+    <div class="palette-veil" id="paletteVeil" hidden>
+      <div class="palette" role="dialog" aria-modal="true" aria-label="Command palette">
+        <div class="palette-input-row">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 1 0 4.24 12.56l4.1 4.1 1.42-1.42-4.1-4.1A7 7 0 0 0 10 3Zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z"/></svg>
+          <input type="text" id="paletteInput" placeholder="Jump to a module, contact, instance… or type > for commands" autocomplete="off" />
+          <kbd>Esc</kbd>
+        </div>
+        <div class="palette-list" id="paletteList" role="listbox"></div>
+      </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/i18n/i18n.js?v=20260926-v3"></script>
+    <script src="/saas/charts.js?XX"></script>
+    <script>window.SAAS_MODE = 'admin';</script>
+    <script src="/saas/saas.js?v=20260923-v40"></script>
+    <script src="/saas/pairing.js?v=20260923-v40"></script>
+    <script src="/saas/views-core.js?v=20260923-v40"></script>
+    <script src="/saas/views-sales.js?v=20260923-v40"></script>
+    <script src="/saas/views-logs.js?v=20260923-v40"></script>
+    <script src="/saas/views-ops.js?v=20260923-v40"></script>
+    <script src="/saas/views-api.js?v=20260923-v40"></script>
+    <script src="/saas/views-inbox.js?v=20260923-v40"></script>
+    <script src="/saas/views-admin.js?v=20260923-v40"></script>
+    <script>window.SAAS?.boot();</script>
+  </body>
+</html>

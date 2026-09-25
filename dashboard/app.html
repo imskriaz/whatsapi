@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WhatsApi — WhatsApp</title>
+    <meta name="description" content="WhatsApi for Web — chats, status, channels and communities for every linked WhatsApp instance. Tools, logs, automation and settings live in the dashboard." />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+      integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+      crossorigin="anonymous"
+    />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="/app/app.css?v=20260927-v17" />
+    <link rel="stylesheet" href="/app/app-theme.css?v=20260927-v8" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/app/icon-192.png" />
+    <link rel="apple-touch-icon" href="/app/icon-192.png" />
+    <meta name="theme-color" content="#00a884" />
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+      window.MAGIC_MODE = <%- JSON.stringify(magicMode) %>;
+      window.MAGIC_SESSION_ID = <%- JSON.stringify(magicSessionId) %>;
+      window.MAGIC_LABEL = <%- JSON.stringify(magicLabel || magicSessionId) %>;
+      window.MAGIC_TOKEN = <%- JSON.stringify(magicToken || null) %>;
+      window.MAGIC_ROLE = <%- JSON.stringify(magicRole || null) %>;
+      window.MAGIC_RESOURCE_TYPE = <%- JSON.stringify(magicResourceType || null) %>;
+      window.MAGIC_RESOURCE_ID = <%- JSON.stringify(magicResourceId || null) %>;
+      window.UTOKEN_MODE = <%- JSON.stringify(utokenMode) %>;
+      window.UTOKEN = <%- JSON.stringify(utoken) %>;
+      window.REGISTRATION_INVITE_TOKEN = <%- JSON.stringify(registrationInviteToken || null) %>;
+      // /app/instance/:id — the instance this URL is pinned to (null on bare /app/instance).
+      window.INSTANCE_SESSION_ID = <%- JSON.stringify(typeof instanceSessionId === 'undefined' ? null : (instanceSessionId || null)) %>;
+      // Legacy alias (kept so stale cached scripts keep working).
+      window.DEVICE_SESSION_ID = window.INSTANCE_SESSION_ID;
+    </script>
+  </head>
+  <body>
+    <div id="app-root" class="container-fluid p-0 vh-100 d-flex flex-column">
+
+      <!-- App loading screen — minimal & light; shown while checking stored login -->
+      <div id="appLoadingScreen" class="app-loading-screen" data-stage="startup">
+        <div class="app-loading-shell">
+          <div class="app-loading-mark"><i class="bi bi-chat-dots-fill"></i></div>
+          <div class="app-loading-spinner"></div>
+          <div class="app-loading-title" id="appLoadingTitle">Checking your workspace</div>
+        </div>
+      </div>
+
+      <!-- Auth section — hidden until loading screen resolves to "not logged in" -->
+      <div id="authSection" class="auth-container d-none">
+        <div class="auth-card" id="authCard">
+          <!-- Brand header -->
+          <div class="auth-brand">
+            <div class="auth-brand-icon"><i class="bi bi-chat-dots-fill"></i></div>
+            <div>
+              <div class="auth-title">WhatsApi</div>
+              <div class="auth-subtitle">WhatsApi Management Platform</div>
+            </div>
+          </div>
+
+          <div class="auth-tabs" id="authTabs">
+            <button class="auth-tab active" data-mode="login" id="tabLogin">Sign In</button>
+            <button class="auth-tab" data-mode="register" id="tabRegister">Register</button>
+          </div>
+
+          <form id="authForm" class="auth-form">
+            <!-- 1. Name (register only, full width) -->
+            <label class="auth-label auth-label-span-2 register-field d-none">
+              <span>Name</span>
+              <input type="text" class="auth-input" id="authName" autocomplete="name" />
+            </label>
+            <!-- Login identifier (login only, full width) -->
+            <label class="auth-label auth-username-field" id="authIdentifierGroup">
+              <span id="authUsernameLabel">Email or Phone</span>
+              <input type="text" class="auth-input" id="authUsername" autocomplete="username" />
+            </label>
+            <!-- 2. Email | Phone (register only, half/half) -->
+            <label class="auth-label register-field d-none">
+              <span>Email</span>
+              <input type="email" class="auth-input" id="authEmail" autocomplete="email" />
+            </label>
+            <label class="auth-label register-field d-none">
+              <span>Phone</span>
+              <input type="tel" class="auth-input" id="authPhone" autocomplete="tel" />
+            </label>
+            <!-- 3. Description (register only, full width) -->
+            <label class="auth-label auth-label-span-2 register-field d-none">
+              <span>Description</span>
+              <textarea class="auth-input auth-textarea" id="authDescription" rows="2" autocomplete="off"></textarea>
+            </label>
+            <!-- 4. Password | Confirm Password -->
+            <label class="auth-label auth-password-field">
+              <span>Password</span>
+              <input type="password" class="auth-input" id="authPassword" autocomplete="current-password" />
+            </label>
+            <label class="auth-label auth-label-span-2 d-none" id="totpGroup">
+              <span>2FA Code</span>
+              <input type="text" class="auth-input" id="authTotp" autocomplete="one-time-code" inputmode="numeric" maxlength="6" placeholder="6-digit code" style="letter-spacing:3px;" />
+            </label>
+            <label class="auth-label auth-confirm-field d-none" id="confirmPasswordGroup">
+              <span>Confirm Password</span>
+              <input type="password" class="auth-input" id="authPasswordConfirm" autocomplete="new-password" />
+            </label>
+            <!-- Compat IDs kept so existing JS still works -->
+            <span id="registerNameGroup" class="d-none"></span>
+            <span id="registerEmailGroup" class="d-none"></span>
+            <span id="registerPhoneGroup" class="d-none"></span>
+            <div id="authError" class="auth-error d-none"></div>
+            <button type="submit" class="auth-button" id="authSubmit">Sign In</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Main WhatsApp-like layout -->
+      <div id="mainLayout" class="flex-grow-1 d-none">
+
+        <!-- Pairing modal (shown when an instance needs to be linked — QR or pair code) -->
+        <div id="qrScreen" class="qr-modal d-none" role="dialog" aria-modal="true" aria-labelledby="qrScreenTitle">
+          <div class="qr-modal-backdrop" id="qrModalBackdrop"></div>
+          <div class="qr-modal-dialog" role="document">
+            <button type="button" class="qr-modal-close" id="btnQrClose" title="Close (Esc)" aria-label="Close pairing dialog">
+              <i class="bi bi-x-lg"></i>
+            </button>
+            <div class="qr-modal-head">
+              <div class="qr-stage-pill" id="qrStagePill">Preparing instance</div>
+              <div class="qr-screen-title" id="qrScreenTitle">Link an instance</div>
+              <div class="qr-screen-lead" id="qrScreenLead">Scan the QR code with WhatsApp, or link with your phone number instead.</div>
+              <div class="qr-pair-tabs" id="qrPairTabs" role="tablist" aria-label="Linking method">
+                <button type="button" id="pairTabQr" class="is-on" role="tab" aria-selected="true">QR code</button>
+                <button type="button" id="pairTabPhone" role="tab" aria-selected="false">Pair code</button>
+              </div>
+            </div>
+            <div class="qr-modal-body">
+              <div class="qr-code-box" id="qrCodeBox">
+                <div class="qr-code-loading"><i class="bi bi-arrow-clockwise"></i> Loading QR code…</div>
+              </div>
+              <div class="qr-screen-caption" id="qrScreenCaption">Scan the QR code</div>
+              <div id="pairingCodeSection" class="pairing-code-section d-none"></div>
+              <div class="qr-screen-steps-wrap" id="qrScreenStepsWrap">
+                <ol class="qr-screen-steps">
+                  <li>Open WhatsApp on your phone</li>
+                  <li>Tap <strong>Menu</strong> or <strong>Settings</strong> and select <em>Linked Devices</em></li>
+                  <li>Tap on <em>Link a Device</em></li>
+                  <li>Point your phone to this screen to capture the QR code</li>
+                </ol>
+              </div>
+              <div class="qr-status-panel" id="qrStatusPanel">
+                <div class="qr-status-title" id="qrStatusTitle">Waiting for QR code</div>
+                <div class="qr-status-detail" id="qrStatusDetail">Requesting the latest QR code for your phone link.</div>
+                <div class="qr-status-meta" id="qrStatusMeta">Keep this dialog open while the QR is prepared.</div>
+              </div>
+              <button type="button" id="qrSessionLabel" class="qr-session-switch-btn" title="Switch session">
+                <i class="bi bi-phone-fill" style="font-size:11px"></i>
+                <span id="qrSessionLabelText">No instance selected</span>
+                <i class="bi bi-chevron-down" id="qrSessionChevron" style="display:none"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Zero-instance empty state (the connect trigger — pairing opens as a modal) -->
+        <div id="instanceEmptyState" class="instance-empty d-none">
+          <div class="instance-empty-icon">
+            <i class="bi bi-whatsapp"></i>
+          </div>
+          <div class="instance-empty-title">WhatsApi for Web</div>
+          <div class="instance-empty-lead">Connect a WhatsApp instance to see your chats, contacts and automations here.</div>
+          <button type="button" class="instance-empty-cta" id="btnConnectInstance">
+            <i class="bi bi-qr-code-scan"></i> Connect instance
+          </button>
+          <div class="instance-empty-hint">Link by scanning a QR code or entering a pair code — your choice.</div>
+          <a class="instance-empty-console" href="/app" title="Manage everything in the console">
+            <i class="bi bi-grid-1x2"></i> Manage in Console
+          </a>
+        </div>
+
+        <div class="wa-layout">
+
+          <!-- Narrow icon rail (WhatsApp Web style) — hidden on QR / login via CSS -->
+          <nav class="app-rail" id="appRail">
+            <div class="app-rail-top">
+              <button type="button" class="app-rail-icon" id="btnToggleSidebar" title="Toggle sidebar">
+                <i class="bi bi-layout-sidebar-reverse"></i>
+              </button>
+              <button type="button" class="app-rail-icon active" id="railChats" title="Chats">
+                <i class="bi bi-chat-dots-fill"></i>
+              </button>
+              <button type="button" class="app-rail-icon" id="railStatus" title="Status">
+                <i class="bi bi-circle-half"></i>
+                <span id="badgeStatusRail" style="display:none;position:absolute;top:4px;right:4px;background:#00a884;color:#fff;border-radius:99px;font-size:9px;font-weight:700;min-width:14px;height:14px;line-height:14px;text-align:center;padding:0 3px;"></span>
+              </button>
+              <button type="button" class="app-rail-icon" id="railChannels" title="Channels">
+                <i class="bi bi-broadcast-pin"></i>
+                <span id="badgeChannelsRail" style="display:none;position:absolute;top:4px;right:4px;background:#53bdeb;color:#102028;border-radius:99px;font-size:9px;font-weight:700;min-width:14px;height:14px;line-height:14px;text-align:center;padding:0 3px;"></span>
+              </button>
+              <button type="button" class="app-rail-icon" id="railCommunities" title="Communities">
+                <i class="bi bi-people-fill"></i>
+                <span id="badgeCommunitiesRail" style="display:none;position:absolute;top:4px;right:4px;background:#00a884;color:#fff;border-radius:99px;font-size:9px;font-weight:700;min-width:14px;height:14px;line-height:14px;text-align:center;padding:0 3px;"></span>
+              </button>
+            </div>
+            <div class="app-rail-bottom">
+              <!-- Tools, logs and automation moved to the dashboard console (/app).
+                   The console entry lives in the avatar menu — no rail icon. -->
+              <!-- Hidden compat stubs kept for existing JS references -->
+              <span id="btnUserManager" class="d-none"></span>
+              <span id="btnLiveEvents" class="d-none"></span>
+              <span id="btnApiLogs" class="d-none"></span>
+              <span id="btnWebhookLogs" class="d-none"></span>
+              <span id="btnActionLogs" class="d-none"></span>
+              <span id="btnApiExplorer" class="d-none"></span>
+              <span id="btnAnalytics" class="d-none"></span>
+              <span id="btnScheduled" class="d-none"></span>
+              <span id="btnAutomation" class="d-none"></span>
+              <span id="btnLogsGroup" class="d-none"></span>
+              <span id="btnToolsGroup" class="d-none"></span>
+              <span id="btnFlowBuilder" class="d-none"></span>
+              <span id="btnLandingPage" class="d-none"></span>
+              <span id="badgeLogsGroup" class="d-none"></span>
+              <span id="badgeApiLogs" class="d-none"></span>
+              <span id="badgeWebhookLogs" class="d-none"></span>
+              <span id="railContacts" class="d-none"></span>
+              <button type="button" class="app-rail-icon app-rail-user-btn" id="btnUserAvatar" title="Account">
+                <div class="rail-user-avatar" id="railAvatarEl">?</div>
+              </button>
+            </div>
+          </nav>
+
+          <!-- Sidebar: instances + chats -->
+          <aside class="sidebar">
+            <!-- Sidebar header — user card + instance picker -->
+            <div class="sidebar-header">
+              <button id="sidebarUserCard" class="sidebar-user-card" type="button" title="Manage instances">
+                <div id="sidebarAvatar" class="sidebar-avatar">?</div>
+                <div class="sidebar-user-info min-width-0">
+                  <div id="sidebarUser" class="sidebar-user"></div>
+                  <div id="sidebarPhone" class="sidebar-phone">No instance</div>
+                </div>
+              </button>
+              <div class="d-flex gap-1 flex-shrink-0">
+                <button id="btnNewChat" class="rail-icon-sm mobile-hidden-btn" type="button" title="New chat">
+                  <i class="bi bi-pencil-square"></i>
+                </button>
+                <button id="btnNewGroup" class="rail-icon-sm mobile-hidden-btn" type="button" title="New group">
+                  <i class="bi bi-people-fill"></i>
+                </button>
+                <button id="btnMobileMenu" class="rail-icon-sm mobile-only-btn" type="button" title="Menu">
+                  <i class="bi bi-three-dots-vertical"></i>
+                </button>
+              </div>
+              <!-- Hidden compat stubs -->
+              <div id="sidebarRole" class="d-none"></div>
+              <div id="sessionList" class="d-none"></div>
+            </div>
+
+            <!-- Search + filter tabs -->
+            <div class="sidebar-search-wrap">
+              <div class="sidebar-search-inner">
+                <i class="bi bi-search sidebar-search-icon"></i>
+                <input id="chatSearch" class="sidebar-search" placeholder="Search or start new chat" />
+                <button type="button" id="btnClearSearch" class="sidebar-search-clear" style="display:none;" title="Clear search"><i class="bi bi-x-lg"></i></button>
+              </div>
+              <div class="sidebar-tabs" id="chatFilterTabs"></div>
+            </div>
+
+            <!-- Chat list -->
+            <div id="chatList" class="chat-list"></div>
+
+<!-- Contacts panel (shown when Contacts tab active) -->
+            <div id="contactsPanel" class="d-none" style="display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;"></div>
+
+            <!-- Status panel (shown when Status tab active) -->
+            <div id="statusPanel" class="d-none" style="display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;"></div>
+
+            <!-- Channels panel (shown when Channels tab active) -->
+            <div id="channelsPanel" class="d-none" style="display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;"></div>
+
+            <!-- Communities panel (shown when Communities tab active) -->
+            <div id="communitiesPanel" class="d-none" style="display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;"></div>
+
+          </aside>
+
+          <!-- Sidebar resize handle -->
+          <div id="sidebarResizeHandle" style="width:4px;flex-shrink:0;cursor:col-resize;background:transparent;transition:background 0.15s;z-index:10;" title="Drag to resize"></div>
+
+          <!-- Chat window -->
+          <main class="main-pane">
+            <div class="chat-content">
+            <!-- Chat header -->
+            <div class="chat-header" id="chatHeader">
+              <button id="chatHeaderBack" class="chat-header-icon d-none" type="button" title="Back">
+                <i class="bi bi-arrow-left"></i>
+              </button>
+              <div id="chatHeaderDefault" class="chat-header-default">
+              <div id="chatHeaderInfo" class="d-flex align-items-center gap-2 flex-grow-1 min-width-0" style="cursor:pointer" title="Toggle info pane">
+                <div style="position:relative;flex-shrink:0;">
+                  <div id="chatHeaderAvatar" class="chat-header-avatar"></div>
+                  <div id="chatHeaderOnlineDot" style="display:none;position:absolute;bottom:0;right:0;width:10px;height:10px;border-radius:50%;background:#25d366;border:2px solid #202c33;"></div>
+                </div>
+                <div class="min-width-0">
+                  <div id="chatTitle" class="chat-header-title"></div>
+                  <div id="chatSubtitle" class="chat-header-sub"></div>
+                </div>
+              </div>
+              <button type="button" class="chat-header-icon d-none" id="btnCommunityGroups" title="Community groups">
+                <i class="bi bi-diagram-3"></i>
+              </button>
+              <div class="chat-header-actions">
+                <span id="typingIndicator" class="chat-typing-indicator d-none">typing…</span>
+                <button type="button" class="chat-header-icon" id="btnChatSearch" title="Search in chat">
+                  <i class="bi bi-search"></i>
+                </button>
+                <button type="button" class="chat-header-icon" id="btnToggleInfoPane" title="Chat info">
+                  <i class="bi bi-info-circle"></i>
+                </button>
+                <button type="button" class="chat-header-icon" id="btnChatMenu" title="Menu">
+                  <i class="bi bi-three-dots-vertical"></i>
+                </button>
+              </div>
+              </div>
+              <div id="chatSelectionBar" class="chat-selection-bar d-none" aria-live="polite">
+                <button type="button" class="chat-header-icon" id="btnClearMessageSelection" title="Clear selection">
+                  <i class="bi bi-x-lg"></i>
+                </button>
+                <div id="chatSelectionCount" class="chat-selection-count">0 selected</div>
+                <div class="chat-selection-actions">
+                  <button type="button" class="chat-header-icon d-none" id="btnSelectionReply" title="Reply">
+                    <i class="bi bi-reply"></i>
+                  </button>
+                  <button type="button" class="chat-header-icon d-none" id="btnSelectionCopy" title="Copy">
+                    <i class="bi bi-clipboard"></i>
+                  </button>
+                  <button type="button" class="chat-header-icon d-none" id="btnSelectionInfo" title="Info">
+                    <i class="bi bi-info-circle"></i>
+                  </button>
+                  <button type="button" class="chat-header-icon d-none" id="btnSelectionForward" title="Forward">
+                    <i class="bi bi-forward"></i>
+                  </button>
+                  <button type="button" class="chat-header-icon d-none" id="btnSelectionStar" title="Star">
+                    <i class="bi bi-star"></i>
+                  </button>
+                  <button type="button" class="chat-header-icon d-none" id="btnSelectionDelete" title="Delete">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Contact profile view (opened from a chat or contact touchpoint) -->
+            <div id="contactDetailPanel" style="display:none;flex:1;overflow-y:auto;flex-direction:column;"></div>
+
+            <!-- Status viewer (shown when a status is opened, fills main pane) -->
+            <div id="statusViewerPanel" style="display:none;flex:1;flex-direction:column;background:#000;position:relative;overflow:hidden;"></div>
+
+            <!-- Messages area -->
+            <div id="messageList" class="messages-pane"></div>
+            <!-- Typing bubble (shown when contact is composing) -->
+            <div id="typingBubbleWrap" class="typing-bubble-wrap d-none">
+              <div id="typingBubbleLabel" class="typing-bubble-label"></div>
+              <div class="typing-bubble">
+                <span class="typing-dot"></span>
+                <span class="typing-dot"></span>
+                <span class="typing-dot"></span>
+              </div>
+            </div>
+            <!-- Scroll to bottom FAB -->
+            <div id="scrollFab" class="scroll-fab d-none">
+              <button type="button" id="btnScrollBottom" class="scroll-fab-btn" title="Scroll to latest">
+                <i class="bi bi-chevron-double-down"></i>
+              </button>
+            </div>
+
+            <!-- Input bar -->
+            <div id="messageComposerNotice" class="message-compose-notice d-none"></div>
+            <div class="message-input-row">
+              <div id="replyPreview" class="message-reply-preview d-none">
+                <div class="message-reply-preview-text" id="replyPreviewText"></div>
+                <button type="button" class="message-reply-preview-cancel" id="btnCancelReply" title="Cancel">
+                  <i class="bi bi-x"></i>
+                </button>
+              </div>
+              <div class="message-input-bar">
+                <button type="button" class="input-icon-btn" id="btnEmoji" title="Emoji">
+                  <i class="bi bi-emoji-smile"></i>
+                </button>
+                <div style="position:relative;">
+                  <button class="input-icon-btn" type="button" id="btnAttachmentMenu" title="Attach">
+                    <i class="bi bi-paperclip"></i>
+                  </button>
+                  <!-- WhatsApp Web-style attach popup -->
+                  <div id="attachPopup" class="attach-popup" style="display:none;">
+                    <button class="attach-popup-item" type="button" id="actionUploadDocument">
+                      <span class="attach-popup-icon" style="background:#7c3aed;"><i class="bi bi-file-earmark"></i></span>
+                      <span>Document</span>
+                    </button>
+                    <button class="attach-popup-item" type="button" id="actionUploadPhoto">
+                      <span class="attach-popup-icon" style="background:#1da462;"><i class="bi bi-images"></i></span>
+                      <span>Photos &amp; videos</span>
+                    </button>
+                    <button class="attach-popup-item" type="button" id="actionOpenCamera">
+                      <span class="attach-popup-icon" style="background:#ec407a;"><i class="bi bi-camera-fill"></i></span>
+                      <span>Camera</span>
+                    </button>
+                    <button class="attach-popup-item" type="button" id="actionUploadAudio">
+                      <span class="attach-popup-icon" style="background:#f97316;"><i class="bi bi-headphones"></i></span>
+                      <span>Audio</span>
+                    </button>
+                    <button class="attach-popup-item" type="button" id="actionSendContact">
+                      <span class="attach-popup-icon" style="background:#1565c0;"><i class="bi bi-person-vcard"></i></span>
+                      <span>Contact</span>
+                    </button>
+                    <button class="attach-popup-item" type="button" id="actionSendPoll">
+                      <span class="attach-popup-icon" style="background:#0288d1;"><i class="bi bi-bar-chart-fill"></i></span>
+                      <span>Poll</span>
+                    </button>
+                    <button class="attach-popup-item" type="button" id="actionSendEvent">
+                      <span class="attach-popup-icon" style="background:#c0392b;"><i class="bi bi-calendar-event"></i></span>
+                      <span>Event</span>
+                    </button>
+                    <button class="attach-popup-item" type="button" id="actionNewSticker">
+                      <span class="attach-popup-icon" style="background:#10b981;"><i class="bi bi-sticky-fill"></i></span>
+                      <span>New sticker</span>
+                    </button>
+                  </div>
+                  <input type="file" id="fileInputPhoto" accept="image/*,video/*,.mp4,.m4v,.mov,.3gp,.3g2,.webm,.mkv,.avi,.wmv,.flv,.mpg,.mpeg,.ts" multiple style="display:none">
+                  <input type="file" id="fileInputCamera" accept="image/*,video/*" capture="environment" style="display:none">
+                  <input type="file" id="fileInputAudio" accept="audio/*" style="display:none">
+                  <input type="file" id="fileInputDocument" accept="*/*" style="display:none">
+                  <input type="file" id="fileInputSticker" accept="image/*,.webp" style="display:none">
+                </div>
+                <textarea id="messageInput" class="message-input" placeholder="Type a message" rows="1"></textarea>
+                <button type="button" class="input-icon-btn" id="btnMic" title="Voice note">
+                  <i class="bi bi-mic"></i>
+                </button>
+                <div class="compose-send-mode">
+                  <button id="btnSendMessage" class="message-send-button compose-send-primary" title="Send">
+                    <i class="bi bi-send-fill"></i>
+                  </button>
+                  <button type="button" class="input-icon-btn compose-send-mode-btn" id="btnSendMode" title="Send options" aria-haspopup="true" aria-expanded="false">
+                    <i class="bi bi-chevron-down"></i>
+                  </button>
+                  <div class="compose-send-mode-menu" id="sendModeMenu" role="menu">
+                    <button type="button" class="compose-send-mode-item active" data-send-mode="instant" role="menuitem">
+                      <i class="bi bi-send-fill"></i>
+                      <span>Instant</span>
+                    </button>
+                    <button type="button" class="compose-send-mode-item" data-send-mode="schedule" role="menuitem">
+                      <i class="bi bi-clock-history"></i>
+                      <span>Schedule</span>
+                    </button>
+                    <button type="button" class="compose-send-mode-item" data-send-mode-action="manager" role="menuitem">
+                      <i class="bi bi-calendar-check"></i>
+                      <span>Schedule manager</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            </div><!-- end .chat-content -->
+          <!-- Info pane backdrop (drawer overlay) -->
+          <div id="infoPaneBackdrop" class="info-pane-backdrop"></div>
+
+          <!-- Info pane (contact / group details) — slide-in drawer inside main -->
+          <section id="infoPane" class="info-pane d-none">
+            <div class="info-pane-header">
+              <button type="button" id="btnCloseInfoPane" class="info-pane-close-btn" title="Close"><i class="bi bi-arrow-left"></i></button>
+              <div id="infoName" class="fw-semibold"></div>
+              <div id="infoPhone" class="text-secondary small mt-1"></div>
+              <div id="infoPresence" class="small mt-1" style="display:none;font-size:11px;color:#00a884;"></div>
+            </div>
+            <div id="infoTabBar" class="info-tab-bar d-none">
+              <button class="info-tab active" data-tab="overview">Overview</button>
+              <button class="info-tab" data-tab="media">Media</button>
+              <button class="info-tab" data-tab="links">Links</button>
+              <button class="info-tab" data-tab="docs">Docs</button>
+            </div>
+            <div class="info-pane-body">
+              <div id="infoMeta" class="small text-secondary">
+                <div class="text-muted small">Select a chat to see details. If your phone is reconnecting, synced history stays available.</div>
+              </div>
+            </div>
+          </section>
+
+          </main>
+
+        </div>
+        <nav class="mobile-bottom-dock" id="mobileBottomDock" aria-label="Mobile navigation">
+          <button type="button" class="mobile-dock-btn active" id="mobileDockChats">
+            <i class="bi bi-chat-dots-fill"></i><span>Chats</span>
+          </button>
+          <button type="button" class="mobile-dock-btn" id="mobileDockStatus">
+            <i class="bi bi-circle-half"></i><span>Status</span>
+          </button>
+          <button type="button" class="mobile-dock-fab" id="mobileDockCreate" title="New chat">
+            <i class="bi bi-plus-lg"></i>
+          </button>
+          <button type="button" class="mobile-dock-btn" id="mobileDockCommunities">
+            <i class="bi bi-people-fill"></i><span>Communities</span>
+          </button>
+          <button type="button" class="mobile-dock-btn" id="mobileDockAccount">
+            <div id="mobileDockAvatar" class="mobile-dock-avatar">?</div><span>Me</span>
+          </button>
+          <span id="mobileDockContacts" class="d-none"></span>
+          <span id="mobileDockTools" class="d-none"></span>
+        </nav>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+      integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+      crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/emoji-mart@5.6.0/dist/browser.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script src="/i18n/i18n.js?v=20260917-v2"></script>
+    <script src="/app/app-core.js?v=20260927-v13"></script>
+    <script src="/app/app-auth.js?v=20260927-v13"></script>
+    <script src="/app/app-sessions.js?v=20260927-v11"></script>
+    <script src="/app/app-socket.js?v=20260926-v9"></script>
+    <script src="/app/app-chats.js?v=20260926-v10"></script>
+    <script src="/app/app-messages.js?v=20260915-e2e-audit"></script>
+    <script src="/app/app-compose.js?v=20260915-e2e-audit"></script>
+    <script src="/app/app-contacts.js?v=20260917-v11"></script>
+    <script src="/app/app-groups.js?v=20260917-v11"></script>
+    <script src="/app/app-overlays.js?v=20260927-rb2"></script>
+    <script src="/app/app-sidebar.js?v=20260915-e2e-audit"></script>
+    <script src="/app/app-init.js?v=20260927-v10"></script>
+  </body>
+</html>

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" data-wa-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WhatsAPI Connect — WordPress plugin live preview</title>
+    <meta name="description" content="Live preview of the WhatsAPI Connect WordPress plugin — the exact React bundle shipped in the .zip, talking to this WhatsAPI server over the public REST API." />
+    <link rel="icon" type="image/svg+xml" href="/app/icon.svg" />
+    <style>
+      body { margin: 0; background: #eef1f6; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+      .pv-bar {
+        display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+        padding: 10px 18px; background: #101a27; color: #e8eff6;
+        border-bottom: 3px solid #00a884; font-size: 12.5px;
+        position: sticky; top: 0; z-index: 100;
+      }
+      .pv-bar strong { font-size: 13px; }
+      .pv-bar .wp-sim {
+        display: inline-flex; align-items: center; gap: 7px;
+        background: rgba(83,189,235,.14); border: 1px solid rgba(83,189,235,.4);
+        color: #6ccbf2; border-radius: 99px; padding: 3px 11px; font-size: 11px; font-weight: 650;
+      }
+      .pv-bar a { color: #25d366; }
+      .pv-note { color: #9fb1c2; font-size: 11.5px; }
+      .pv-wrap { max-width: 1280px; margin: 18px auto; padding: 0 14px 30px; }
+    </style>
+    <!-- Same globals wp_localize_script injects on the real admin page -->
+    <script>
+      window.WHATSAPI = {
+        settings: {
+          api_url: localStorage.getItem('wa_api_url') || location.origin,
+          api_key: localStorage.getItem('wa_api_key') || '',
+          chat_widget: { enabled: true, number: '', message: '' },
+          connected: false,
+        },
+        canManage: true,
+        restUrl: '', /* preview mode: settings persist in localStorage, not WP options */
+        restNonce: '',
+        siteName: 'ACME Store (preview)',
+        wpUsers: 128,
+        detected: {
+          'woocommerce': true, 'buddypress': true, 'contact-form-7': true,
+          'wpforms': false, 'gravity-forms': false, 'fluent-forms': false,
+          'ninja-forms': false, 'elementor-forms': false, 'formidable-forms': false,
+          'learndash': false, 'givewp': false,
+        },
+        version: '1.3.0',
+      };
+    </script>
+    <link rel="stylesheet" href="/plugin-preview/assets/whatsapi-admin.css?v=20260918-v20" />
+  </head>
+  <body>
+    <div class="pv-bar">
+      <strong>WhatsAPI Connect — live preview</strong>
+      <span class="wp-sim">◉ simulated wp-admin</span>
+      <span class="pv-note">This is the exact React bundle shipped inside the plugin .zip — configure it in its Settings tab with this server's URL + an API key.</span>
+      <a href="/plugin/whatsapi-connect.zip" style="margin-left:auto">⬇ Download plugin .zip</a>
+      <a href="/app">← Back to workspace</a>
+    </div>
+    <div class="pv-wrap">
+      <div id="whatsapi-root"></div>
+    </div>
+    <script src="/plugin-preview/assets/whatsapi-admin.js?v=20260926-v21"></script>
+  </body>
+</html>

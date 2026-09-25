@@ -1,0 +1,235 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   WhatsApi app theme layer (2026-09, V7) — WhatsApp Web design-token parity.
+
+   The classic client IS the WhatsApp UI, so every surface now uses the real
+   WhatsApp Web palette:
+     dark  · #0b141a canvas · #111b21 panels · #202c33 headers · #2a3942 hover
+            · #e9edef text · #8696a0 muted · #00a884 accent · #005c4b bubbles
+     light · #efeae2 canvas · #ffffff panels · #f0f2f5 headers · #f5f6f6 hover
+            · #111b21 text · #667781 muted · #00a884 accent · #d9fdd3 bubbles
+
+   Loaded AFTER app.css / page.css. Purely additive visual overrides:
+   every DOM id/class used by the app-*.js modules is untouched — this file
+   only redefines design tokens and restyles chrome. The light theme keeps
+   winning: every dark token remap is scoped to html:not([data-theme="light"])
+   so app.css's [data-theme="light"] block still owns light mode.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Token remap → true WhatsApp Web palette ──────────────────────────── */
+/* Scoped to html:not([data-theme="light"]) so app.css's [data-theme="light"]
+   block keeps winning in light mode (this file loads AFTER app.css). */
+
+:root {
+  --accent: #00a884;
+  --accent-bright: #25d366;
+  --accent-blue: #53bdeb;
+  --grad-accent: linear-gradient(0deg, #00a884, #00a884);
+  --radius: 12px;
+}
+
+/* Bootstrap surface alignment (buttons, forms, modals in dashboard + builder) */
+html:not([data-theme="light"]) {
+  --bg-deep: #0b141a;   /* deepest auth/loading background */
+  --bg-0: #0b141a;      /* app canvas — WhatsApp Web dark chat bg */
+  --bg-1: #111b21;      /* raised surface / sidebar panel */
+  --bg-2: #202c33;      /* rail / headers / cards */
+  --bg-3: #2a3942;      /* inputs / item background / hover */
+  --bg-4: #374045;      /* borders / dividers */
+  --bubble-out: #005c4b;
+  --chat-bg: #0b141a;
+  --scrollbar-thumb: #374045;
+  --shadow: 0 6px 18px rgba(11, 20, 26, 0.6);
+  --bs-body-bg: #0b141a;
+  --bs-body-color: #e9edef;
+  --bs-primary: #00a884;
+  --bs-primary-rgb: 0, 168, 132;
+  --bs-border-color: rgba(134, 150, 160, 0.15);
+  --bs-link-color: #53bdeb;
+  --bs-link-hover-color: #71c1ee;
+  --bs-modal-bg: #111b21;
+  --bs-modal-border-color: rgba(134, 150, 160, 0.15);
+  --bs-dropdown-bg: #202c33;
+  --bs-dropdown-border-color: rgba(134, 150, 160, 0.15);
+  --bs-tertiary-bg: #2a3942;
+}
+
+/* ── 2. Global chrome polish ─────────────────────────────────────────────── */
+
+body {
+  font-family: "Segoe UI", "Helvetica Neue", Helvetica, "Noto Sans", Arial,
+    sans-serif;
+}
+
+/* Thin, themed scrollbars (Firefox; WebKit handled by app.css tokens) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #374045 transparent;
+}
+
+::selection { background: rgba(0, 168, 132, 0.35); color: #ffffff; }
+
+:focus-visible {
+  outline: 2px solid rgba(0, 168, 132, 0.7);
+  outline-offset: 2px;
+}
+
+/* ── Icon rail — flat WhatsApp panel + quiet active state ────────────────── */
+
+html:not([data-theme="light"]) .app-rail {
+  background: #111b21;
+  border-right: 1px solid rgba(134, 150, 160, 0.15);
+}
+
+html:not([data-theme="light"]) .app-rail-icon.active {
+  background: #2a3942;
+  color: #e9edef;
+}
+
+html:not([data-theme="light"]) .app-rail-icon:hover {
+  background: rgba(233, 237, 239, 0.06);
+  color: #e9edef;
+}
+
+html:not([data-theme="light"]) .app-rail-user-btn {
+  border-top: 1px solid rgba(134, 150, 160, 0.15);
+}
+
+/* ── Auth screen — WhatsApp canvas + panel card ──────────────────────────── */
+
+html:not([data-theme="light"]) .auth-container {
+  background:
+    radial-gradient(70% 55% at 78% 10%, rgba(0, 168, 132, 0.08), transparent 60%),
+    #0b141a;
+}
+
+html:not([data-theme="light"]) .auth-card {
+  background: #111b21;
+  border: 1px solid rgba(134, 150, 160, 0.15);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(11, 20, 26, 0.6);
+}
+
+html:not([data-theme="light"]) .auth-brand-icon {
+  background: #00a884;
+  color: #ffffff;
+}
+
+html:not([data-theme="light"]) .auth-tabs {
+  border: 1px solid rgba(134, 150, 160, 0.18);
+  background: #0b141a;
+  border-radius: 12px;
+  padding: 4px;
+}
+
+html:not([data-theme="light"]) .auth-tab {
+  border-radius: 9px;
+  color: #8696a0;
+  transition: color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+html:not([data-theme="light"]) .auth-tab.active {
+  /* Subtle segmented-control treatment: reads as a TAB, not a second CTA
+     button (a full gradient here made the active tab look like a duplicate
+     "Sign In" button stacked above the form). */
+  background: rgba(0, 168, 132, 0.16);
+  color: #9df3cb;
+  box-shadow: inset 0 0 0 1px rgba(0, 168, 132, 0.35);
+}
+
+html:not([data-theme="light"]) .auth-input:focus {
+  border-color: #00a884 !important;
+  box-shadow: 0 0 0 3px rgba(0, 168, 132, 0.22);
+}
+
+html:not([data-theme="light"]) .auth-input::placeholder {
+  color: #8696a0;
+  opacity: 1;
+}
+
+html:not([data-theme="light"]) .auth-button {
+  background: #00a884;
+  color: #ffffff;
+  border-radius: 10px;
+  transition: background 0.18s ease, filter 0.2s ease;
+}
+
+html:not([data-theme="light"]) .auth-button:hover {
+  background: #00977c;
+  color: #ffffff;
+  filter: brightness(1.05);
+}
+
+html:not([data-theme="light"]) .auth-button:active { filter: brightness(0.96); }
+
+/* ── Loading screen — intentionally plain light canvas (minimal & light) ──── */
+
+/* ── Bootstrap components — flat WhatsApp green primaries ────────────────── */
+
+html:not([data-theme="light"]) .btn-primary {
+  background: #00a884;
+  border: none;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+html:not([data-theme="light"]) .btn-primary:hover,
+html:not([data-theme="light"]) .btn-primary:focus,
+html:not([data-theme="light"]) .btn-primary:active {
+  background: #00977c;
+  color: #ffffff !important;
+}
+html:not([data-theme="light"]) .btn-outline-primary:hover {
+  background: rgba(0, 168, 132, 0.16);
+  border-color: #00a884;
+  color: #ffffff;
+}
+
+html:not([data-theme="light"]) .form-control,
+html:not([data-theme="light"]) .form-select {
+  background-color: #2a3942;
+  border-color: rgba(134, 150, 160, 0.2);
+  color: #e9edef;
+}
+
+html:not([data-theme="light"]) .form-control:focus,
+html:not([data-theme="light"]) .form-select:focus {
+  background-color: #2a3942;
+  border-color: #00a884;
+  color: #e9edef;
+  box-shadow: 0 0 0 0.2rem rgba(0, 168, 132, 0.2);
+}
+
+html:not([data-theme="light"]) .form-control::placeholder { color: #8696a0; }
+html:not([data-theme="light"]) .form-check-input:focus {
+  border-color: #00a884;
+  box-shadow: 0 0 0 0.2rem rgba(0, 168, 132, 0.2);
+}
+
+html:not([data-theme="light"]) .modal-content {
+  background: #111b21;
+  border: 1px solid rgba(134, 150, 160, 0.15);
+  border-radius: 12px;
+  box-shadow: 0 24px 60px rgba(11, 20, 26, 0.7);
+}
+
+html:not([data-theme="light"]) .dropdown-menu {
+  background: #202c33;
+  border-radius: 12px;
+  box-shadow: 0 12px 34px rgba(11, 20, 26, 0.6);
+}
+
+html:not([data-theme="light"]) .dropdown-item:hover { background: #2a3942; color: #ffffff; }html:not([data-theme="light"]) .nav-link { color: #8696a0; }
+html:not([data-theme="light"]) .nav-link.active { color: #00d2b0; border-bottom-color: #00a884 !important; }
+
+/* ── Shared surfaces ─────────────────────────────────────────────────────── */
+
+html:not([data-theme="light"]) .qr-code-box {
+  border: 1px solid rgba(134, 150, 160, 0.2);
+  box-shadow: 0 0 44px -14px rgba(0, 168, 132, 0.4);
+}
+
+/* Automation builder topbar — matches the app rail panel */
+html:not([data-theme="light"]) .automation-topbar {
+  background: #202c33;
+  border-bottom: 1px solid rgba(134, 150, 160, 0.15);
+}
